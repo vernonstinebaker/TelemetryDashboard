@@ -23,6 +23,7 @@
         { "path": "TelemetrySample.swift", "target-membership": [ "TelemetryDashboardKit/compile-sources" ] },
         { "path": "WidgetSnapshot.swift", "target-membership": [ "TelemetryDashboardKit/compile-sources" ] },
         { "path": "AppIdentity.swift", "target-membership": [ "TelemetryDashboardKit/compile-sources" ] },
+        { "path": "StatLineEncoder.swift", "target-membership": [ "TelemetryDashboardKit/compile-sources" ] },
       ],
     }, {
       "kind": "group",
@@ -33,6 +34,7 @@
         { "path": "RingGauge.swift", "target-membership": [ "TelemetryDashboardUI/compile-sources" ] },
         { "path": "TelemetryPalette.swift", "target-membership": [ "TelemetryDashboardUI/compile-sources" ] },
         { "path": "TelemetryPanelView.swift", "target-membership": [ "TelemetryDashboardUI/compile-sources" ] },
+        { "path": "StatusPill.swift", "target-membership": [ "TelemetryDashboardUI/compile-sources" ] },
       ],
     }, {
       "kind": "group",
@@ -266,6 +268,8 @@
         },
       ],
       "build-settings": {
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
         "CODE_SIGN_ENTITLEMENTS": "Apps/TelemetryDashboardiOS/TelemetryDashboardiOS.entitlements",
         "GENERATE_INFOPLIST_FILE": "NO",
         "INFOPLIST_FILE": "Apps/TelemetryDashboardiOS/Info.plist",

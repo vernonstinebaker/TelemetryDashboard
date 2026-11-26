@@ -1,14 +1,32 @@
 # TelemetryDashboard
 
-A read-only iOS/iPadOS/macOS telemetry dashboard. It shows the **Mac's own CPU
-and memory** in the same frozen 480×480 panel layout used by the ESP32 board,
-and can also discover **remote Spark hosts** on a trusted LAN via Bonjour and
-display their `GET /stat?v=2` feed. Both sources appear in the dashboard,
-WidgetKit widgets and App Intents.
+A read-only iOS/iPadOS/macOS telemetry dashboard. The apps are **views only**:
+a lightweight Swift `telemetry-agent` samples the Mac's CPU/memory and serves
+`GET /stat?v=2`; the dashboard discovers or is pointed at agents and renders the
+frozen 480×480 panel, WidgetKit widgets and App Intents.
 
 macOS has no public system-wide API for GPU utilisation, SoC temperature or SoC
 power draw, so those gauges render `--` for local data. Nothing is guessed or
 fetched through a private API. Remote Spark hosts supply those fields normally.
+
+## Discovery
+
+On one trusted LAN, the agent publishes `_sparkesp32._tcp` over Bonjour and the
+apps attach automatically. Bonjour does **not** cross routers or Tailscale, so
+for wide-area use add the agent in Settings by its Tailscale MagicDNS name or
+routable IP. There is no cloud relay or directory service.
+
+## Running the agent
+
+```sh
+swift build -c release
+.build/release/telemetry-agent --port 5280 --bind 127.0.0.1
+# on a trusted LAN only:
+.build/release/telemetry-agent --port 5280 --bind 192.168.1.20 --advertise
+```
+
+Example service definitions are in `packaging/` (launchd plist and systemd
+unit). They are reviewed artifacts, not auto-installed.
 
 ## Status
 

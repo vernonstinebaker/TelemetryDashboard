@@ -3,7 +3,7 @@ import Foundation
 /// macOS-side sampler contract. The Kit holds only the pure arithmetic and the
 /// protocol; the Darwin `host_statistics64` implementation lives in the Mac app
 /// target so the package tests never need a live machine's counters.
-@MainActor public protocol MacMetricsSampling: Sendable {
+public protocol MacMetricsSampling: Sendable {
     func sample(now: Date) -> TelemetrySample
 }
 

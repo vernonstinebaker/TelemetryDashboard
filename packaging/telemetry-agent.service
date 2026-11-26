@@ -1,0 +1,21 @@
+[Unit]
+Description=Telemetry Dashboard agent (read-only HTTP stat feed)
+Documentation=https://github.com/twidtwid/SparkESP32
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/telemetry-agent --port 5280 --bind 127.0.0.1
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=default.target

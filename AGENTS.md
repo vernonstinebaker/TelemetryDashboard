@@ -9,12 +9,14 @@ is a sibling of `../HealthData` and follows the fleet conventions in
 
 TelemetryDashboard is a read-only Apple dashboard for two kinds of telemetry:
 
-1. **Local Mac metrics** — CPU and memory sampled on the Mac itself, rendered
-   in the same frozen panel layout as the board.
-2. **Remote Spark hosts** — discovered via Bonjour on a trusted LAN, fetched
-   from the Rust host's `GET /stat?v=2`, parsed with the frozen compatibility
-   rules, and mirrored in an iPhone/iPad app, a Mac app, WidgetKit widgets, and
-   App Intents.
+1. **Local Mac metrics** — sampled by a standalone Swift `telemetry-agent`
+   service (a launchd/systemd tool), never by the dashboard app.
+2. **Remote hosts** — discovered via Bonjour on a trusted LAN, or configured
+   explicitly in Settings for Tailscale MagicDNS / routable IPs, then fetched
+   from `GET /stat?v=2` with the frozen compatibility rules.
+
+The dashboard apps, widgets and App Intents are **views only**: they fetch and
+render, never sample and never serve.
 
 It never writes to a host or board, never provisions Wi-Fi, and handles no
 credentials. Do not add a password field, keychain secret, or upload path.
@@ -34,8 +36,11 @@ credentials. Do not add a password field, keychain secret, or upload path.
 
 | Path | Responsibility |
 |---|---|
-| `Sources/TelemetryDashboardKit` | Foundation-only models, strict parser, freshness, snapshot DTOs, fetch protocol. No SwiftUI, AppKit/UIKit, HealthKit, or Network framework. |
+| `Sources/TelemetryDashboardKit` | Foundation-only models, strict parser/encoder, freshness, snapshot DTOs, fetch protocol. No SwiftUI, AppKit/UIKit, HealthKit, or Network framework. |
 | `Sources/TelemetryDashboardUI` | Shared SwiftUI panel, palette, rings, cards. No networking. |
+| `Sources/TelemetryAgentCore` | Bounded HTTP server, macOS sampler, Bonjour publisher, CLI config. Network.framework and Darwin live here, not in the app. |
+| `Sources/TelemetryAgent` | `telemetry-agent` executable entry point for launchd/systemd. |
+| `packaging/` | Reviewed launchd plist and systemd unit examples; nothing is auto-installed. |
 | `Apps/TelemetryDashboardiOS` | iPhone/iPad app: discovery, dashboard, device list, App Intents, widget snapshot writer. |
 | `Apps/TelemetryDashboardMac` | macOS app: local Mac sampler, menu-bar status item, dashboard window. |
 | `Apps/TelemetryDashboardWidgetsiOS`, `Apps/TelemetryDashboardWidgetsMac` | WidgetKit extensions sharing sources. |
@@ -71,6 +76,9 @@ credentials. Do not add a password field, keychain secret, or upload path.
 - Browse for a dedicated service type (`_sparkesp32._tcp`) and require
   `NSBonjourServices` plus `NSLocalNetworkUsageDescription` in both apps. Show a
   clear "local network only, telemetry is read-only" explanation.
+- **Bonjour does not cross routers or Tailscale.** For wide-area clients, add
+  the agent explicitly in Settings by Tailscale MagicDNS name or routable IP.
+  Do not add a cloud relay, directory service or push dependency.
 - Treat discovery results as untrusted input: validate service name, endpoint,
   TXT record lengths, duplicate/stale entries, and verify `/healthz` identity
   before displaying or saving a device. Only ever issue `GET /stat?v=2` and

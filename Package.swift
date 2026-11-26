@@ -9,7 +9,8 @@ let package = Package(
     ],
     products: [
         .library(name: "TelemetryDashboardKit", targets: ["TelemetryDashboardKit"]),
-        .library(name: "TelemetryDashboardUI", targets: ["TelemetryDashboardUI"])
+        .library(name: "TelemetryDashboardUI", targets: ["TelemetryDashboardUI"]),
+        .executable(name: "telemetry-agent", targets: ["TelemetryAgent"])
     ],
     targets: [
         .target(
@@ -23,6 +24,18 @@ let package = Package(
             path: "Sources/TelemetryDashboardUI",
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        .target(
+            name: "TelemetryAgentCore",
+            dependencies: ["TelemetryDashboardKit"],
+            path: "Sources/TelemetryAgentCore",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .executableTarget(
+            name: "TelemetryAgent",
+            dependencies: ["TelemetryAgentCore", "TelemetryDashboardKit"],
+            path: "Sources/TelemetryAgent",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         .testTarget(
             name: "TelemetryDashboardKitTests",
             dependencies: ["TelemetryDashboardKit"],
@@ -33,6 +46,12 @@ let package = Package(
             name: "TelemetryDashboardUITests",
             dependencies: ["TelemetryDashboardKit", "TelemetryDashboardUI"],
             path: "Tests/TelemetryDashboardUITests",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "TelemetryAgentCoreTests",
+            dependencies: ["TelemetryAgentCore"],
+            path: "Tests/TelemetryAgentCoreTests",
             swiftSettings: [.swiftLanguageMode(.v6)]
         )
     ]

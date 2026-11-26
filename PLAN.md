@@ -9,10 +9,10 @@ first. Do not start work from chat history or treat an unchecked task as done.
 |---|---|
 | Status | `in_progress` |
 | Active phase | Phase 4 — verification, security review, documentation |
-| Last completed task | Phase 3 apps, Bonjour discovery, App Intents and WidgetKit extensions; both platform targets build |
+| Last completed task | Standalone Swift `telemetry-agent` (bounded HTTP + Bonjour publisher + launchd/systemd examples); dashboard converted to a pure view with manual endpoint settings |
 | WIP notes | macOS-only staging project at `/Volumes/EnvoyUltra/Programming/Swift/TelemetryDashboard`. Spark's Rust work is in flight; its authoritative `PLAN.md` is deliberately untouched. `docs/SPARK_PLAN_PHASE_DRAFT.md` contains the exact text to append to Spark once Phase 6.4/6.5/7 is green and tested. |
 | Files currently dirty | All files are new/untracked; nothing committed. |
-| Last verification | `swift test` green (34 tests); `xcodebuild -target TelemetryDashboardMac -sdk macosx` and `-target TelemetryDashboardiOS -sdk iphonesimulator` both `BUILD SUCCEEDED` with `CODE_SIGNING_ALLOWED=NO`. |
+| Last verification | `swift test` green (46 tests); `xcodebuild -target TelemetryDashboardMac -sdk macosx` and `-target TelemetryDashboardiOS -sdk iphonesimulator` both `BUILD SUCCEEDED` with `CODE_SIGNING_ALLOWED=NO`; agent smoke-tested over loopback with curl (`/stat?v=2`, `/healthz`). |
 | Blockers | Real-device/simulator UI verification, App Group entitlement on device, and Spark-side DNS-SD advertisement are all outside this repository's gates. The iOS build logs a non-fatal App Intents SSU training-asset warning. |
 
 **Status values:** `not_started` · `in_progress` · `blocked` · `phase_complete` · `done`.
@@ -28,13 +28,14 @@ Swift Testing. The SwiftUI panel is a faithful re-creation of the frozen
 `crates/ui/src/layout.rs` constants from Spark; it is **not** the LVGL renderer
 and cannot claim pixel identity.
 
-Telemetry has two sources. On macOS the app samples its own CPU and memory via
-public Darwin APIs and renders them in the same frozen panel; GPU, SoC
-temperature and SoC power draw have no public system-wide API and stay `--`.
-Remote sources are Spark hosts discovered on a trusted LAN and read from
-`GET /stat?v=2`. The host API is unauthenticated, so discovery is opt-in on the
-host and read-only here. No Wi-Fi credentials, provisioning, OTA, touch, or
-board writes are in scope.
+Telemetry has two sources. A standalone Swift `telemetry-agent` samples the
+Mac's CPU and memory via public Darwin APIs and serves the frozen stat v2 wire
+format; GPU, SoC temperature and SoC power draw have no public system-wide API
+and stay `--`. The dashboard is view-only. Remote sources are Spark hosts
+discovered on a trusted LAN, or configured explicitly for Tailscale/WAN, and
+read from `GET /stat?v=2`. APIs are unauthenticated and read-only, so discovery
+is opt-in and LAN-only. No Wi-Fi credentials, provisioning, OTA, touch, or board
+writes are in scope.
 
 ### Explicitly out of scope
 
@@ -123,19 +124,26 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
 
 **Exit:** UI package tests green; no networking in `TelemetryDashboardUI`.
 
-### Phase 2L — Local Mac telemetry
+### Phase 2L — Standalone Swift telemetry agent
 
-- [x] **2L.1 Sampler protocol.** `MacMetricsSampling` in the Kit returns a
-      `TelemetrySample`; macOS implementation uses `host_statistics64` CPU ticks
-      and VM page counts behind a fakeable interface. Tests:
-      `mac_cpu_delta_matches_known_ticks`, `mac_memory_never_underflows`,
-      `mac_unavailable_metrics_are_nil`.
-- [x] **2L.2 Honest gap contract.** GPU utilisation, SoC temperature and SoC
-      power draw stay `nil` on macOS; document why and assert it in tests.
-      Tests: `mac_gpu_temperature_power_are_unavailable`.
-- [x] **2L.3 Local source identity.** A distinct `DeviceSource.localMac` identity
-      persists across launches and never collides with discovered host IDs.
-      Tests: `local_mac_id_is_stable`, `local_mac_id_differs_from_remote`.
+- [x] **2L.1 Agent service.** `TelemetryAgentCore` provides a bounded HTTP/1.1
+      server (`GET`/`HEAD` only, one request per connection, 2048-byte request
+      line) for `/stat?v=2`, `/stat` and `/healthz`, with no-store responses.
+      Tests: `parsesStatV2AndHealth`, `protocolVersionUsesLastV`,
+      `rejectsBadRequests`, `emitsV1AndV2Lines`, `healthNeverCarriesSecrets`.
+- [x] **2L.2 Sampler and publisher.** `MacSystemSampler` uses public Darwin
+      `host_statistics64` counters; GPU/temperature/power stay nil.
+      `AgentDiscovery` publishes `_sparkesp32._tcp` with bounded TXT records.
+      Tests: `mac_cpu_delta_matches_known_ticks`, `mac_memory_never_underflows`,
+      `mac_gpu_temperature_power_are_unavailable`.
+- [x] **2L.3 CLI and service artifacts.** Strict bounded flags (`--port`,
+      `--bind`, `--name`, `--advertise`, `--id`), stable instance ID, SIGINT/
+      SIGTERM shutdown, reviewed launchd plist and systemd unit. Tests:
+      `defaultsAreLoopbackAndSilent`, `explicitLanBindEnablesAdvertisement`,
+      `rejectsInvalidInput`. No installer is executed.
+- [x] **2L.4 View-only dashboard.** The apps no longer sample; the Mac app has
+      no sampler. Settings allow explicit remote endpoints for Tailscale/WAN,
+      where Bonjour cannot reach.
 
 **Exit:** Mac target sampler tests green; no private API or guessed metric.
 
@@ -209,3 +217,16 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
 - Created the private Gitea repository `vds/TelemetryDashboard` on
   `orangepi:3000` with `tea`, added `origin`, and pushed the first commit.
   Registered a two-hourly OpenCode automation that pushes `main` to `origin`.
+
+### 2026-11-26 — Standalone agent and visual polish
+
+- Built `TelemetryAgentCore` (bounded HTTP server, stat encoder, Darwin sampler,
+  Bonjour publisher, strict CLI) and the `telemetry-agent` executable.
+  `swift test` is green with 46 tests; a loopback curl smoke test returned valid
+  `/stat?v=2` and `/healthz` responses.
+- Converted the iPhone/iPad and Mac apps to pure views: removed the in-app
+  sampler, added `AgentSettingsView` for explicit Tailscale/WAN endpoints.
+- Added the reviewed launchd plist and systemd unit under `packaging/`.
+- Polished the panel with gradient rings, status pill, glass cards and a gauge
+  App Icon (1024 PNG + generated `.icns`). UI appearance on a real simulator or
+  device is still unverified.

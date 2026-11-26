@@ -3,6 +3,7 @@ import TelemetryDashboardUI
 
 struct MacDashboardView: View {
     @Environment(DashboardModel.self) private var model
+    @State private var showingSettings = false
 
     var body: some View {
         NavigationSplitView {
@@ -38,6 +39,13 @@ struct MacDashboardView: View {
             }
             .padding()
             .navigationTitle("Telemetry")
+            .toolbar {
+                Button("Settings") { showingSettings = true }
+            }
+            .sheet(isPresented: $showingSettings) {
+                AgentSettingsView()
+                    .frame(minWidth: 420, minHeight: 320)
+            }
         }
     }
 }

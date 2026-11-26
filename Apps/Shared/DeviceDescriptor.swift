@@ -45,6 +45,25 @@ public struct DeviceDescriptor: Codable, Sendable, Equatable, Identifiable {
         )
     }
 
+    /// Manually configured endpoint, e.g. a Tailscale MagicDNS name or a
+    /// routable IP. Bonjour is not needed for this path.
+    public static func configured(name: String, host: String, port: Int) -> DeviceDescriptor? {
+        guard name.isEmpty == false, name.utf8.count <= 40 else { return nil }
+        guard host.isEmpty == false, host.utf8.count <= 253 else { return nil }
+        guard (1...65_535).contains(port) else { return nil }
+        var components = URLComponents()
+        components.scheme = "http"
+        components.host = host
+        components.port = port
+        guard let url = components.url else { return nil }
+        return DeviceDescriptor(
+            id: "configured-\(host)-\(port)",
+            name: name,
+            endpoint: url,
+            source: .sparkWiFi
+        )
+    }
+
     public var statURL: URL? {
         endpoint.flatMap { URL(string: AppIdentity.statPath, relativeTo: $0)?.absoluteURL }
     }

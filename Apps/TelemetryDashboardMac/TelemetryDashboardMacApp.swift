@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct TelemetryDashboardMacApp: App {
-    @State private var model = DashboardModel(sampler: HostStatisticsSampler())
+    @State private var model = DashboardModel()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {

@@ -16,11 +16,13 @@ public struct CompactPanelView: View {
             HStack {
                 Text(title)
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(TelemetryPalette.dim)
+                    .foregroundStyle(TelemetryPalette.white)
+                    .lineLimit(1)
                 Spacer(minLength: 0)
-                Text(snapshot.status.rawValue.uppercased())
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
-                    .foregroundStyle(snapshot.status == .online ? TelemetryPalette.green : TelemetryPalette.dim)
+                StatusPill(
+                    text: snapshot.status.rawValue.uppercased(),
+                    tone: snapshot.status == .online ? TelemetryPalette.green : TelemetryPalette.dim
+                )
             }
             HStack(spacing: 10) {
                 metric("CPU", PanelFormatting.percent(snapshot.sample.cpu))

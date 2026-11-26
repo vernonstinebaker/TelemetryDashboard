@@ -2,17 +2,18 @@ import Foundation
 import Observation
 import TelemetryDashboardKit
 
+/// The dashboard is a view only: it never samples. Data arrives from a local
+/// agent (Bonjour-discovered) or from a manually configured remote endpoint.
 @MainActor
 @Observable
 public final class DashboardModel {
     public private(set) var sample = TelemetrySample()
     public private(set) var status: LinkStatus = .waiting
-    public private(set) var reason: String? = "Waiting for telemetry"
+    public private(set) var reason: String? = "Waiting for an agent"
     public private(set) var isRefreshing = false
     public let store: DeviceStore
 
     private let fetcher: any SparkFetching
-    private let sampler: any MacMetricsSampling
     private let discoverer: any DeviceDiscovering
     private let snapshotStore: WidgetSnapshotStore
     private let now: () -> Date
@@ -22,14 +23,12 @@ public final class DashboardModel {
     public init(
         store: DeviceStore = DeviceStore(),
         fetcher: any SparkFetching = URLSessionSparkFetcher(),
-        sampler: any MacMetricsSampling = UnavailableMacSampler(),
         discoverer: any DeviceDiscovering = BonjourDeviceDiscoverer(),
         snapshotDirectory: URL? = AppIdentity.directory(),
         now: @escaping () -> Date = Date.init
     ) {
         self.store = store
         self.fetcher = fetcher
-        self.sampler = sampler
         self.discoverer = discoverer
         self.snapshotStore = WidgetSnapshotStore(
             directory: snapshotDirectory ?? FileManager.default.temporaryDirectory
@@ -65,35 +64,28 @@ public final class DashboardModel {
         defer { isRefreshing = false }
 
         let selected = store.selected
-        let result: TelemetrySample
         var didReceive = false
         if selected?.source == .localMac {
-            result = sampler.sample(now: now())
-            reason = nil
-            didReceive = true
-        } else if let url = selected?.statURL {
+            reason = "Run telemetry-agent or add an agent in Settings"
+            status = .waiting
+            writeSnapshot()
+            return sample
+        }
+        if let url = selected?.statURL {
             do {
-                result = try await fetcher.fetch(from: url)
+                sample = try await fetcher.fetch(from: url)
                 reason = nil
                 didReceive = true
             } catch {
-                reason = "Spark unreachable"
-                result = sample
+                reason = "Agent unreachable"
             }
         } else {
-            result = sample
-            reason = "No source selected"
+            reason = "No agent selected"
         }
-
-        sample = result
         if didReceive { receivedAt = now() }
-        if selected?.source == .localMac {
-            status = .online
-        } else {
-            status = Freshness.status(ageMilliseconds: Freshness.ageMilliseconds(from: receivedAt, now: now()))
-        }
+        status = Freshness.status(ageMilliseconds: Freshness.ageMilliseconds(from: receivedAt, now: now()))
         writeSnapshot()
-        return result
+        return sample
     }
 
     public func writeSnapshot() {
@@ -107,10 +99,4 @@ public final class DashboardModel {
         )
         try? snapshotStore.save(snapshot)
     }
-}
-
-/// iOS has no supported local Mac sampler; the local source is macOS-only.
-@MainActor public struct UnavailableMacSampler: MacMetricsSampling {
-    public init() {}
-    public func sample(now: Date) -> TelemetrySample { TelemetrySample() }
 }

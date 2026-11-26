@@ -5,6 +5,7 @@ import TelemetryDashboardUI
 
 struct RootView: View {
     @Environment(DashboardModel.self) private var model
+    @State private var showingSettings = false
 
     var body: some View {
         NavigationStack {
@@ -50,6 +51,18 @@ struct RootView: View {
                 }
             }
             .navigationTitle("Telemetry")
+            .toolbar {
+                Button("Settings") { showingSettings = true }
+            }
+            .sheet(isPresented: $showingSettings) {
+                NavigationStack {
+                    AgentSettingsView()
+                        .navigationTitle("Settings")
+                        .toolbar {
+                            Button("Done") { showingSettings = false }
+                        }
+                }
+            }
         }
     }
 }

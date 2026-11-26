@@ -1,12 +1,14 @@
-import Darwin
 import Foundation
 import TelemetryDashboardKit
+#if canImport(Darwin)
+import Darwin
+#endif
 
-/// macOS-local sampler using only public Darwin APIs. GPU utilisation, SoC
-/// temperature and SoC power draw have no public system-wide source, so the
-/// returned sample deliberately leaves them nil.
-@MainActor
-public final class HostStatisticsSampler: MacMetricsSampling {
+/// macOS sampler using only public Darwin APIs. GPU utilisation, SoC
+/// temperature and SoC power draw deliberately stay nil: there is no public
+/// system-wide source for them.
+public final class MacSystemSampler: MacMetricsSampling, @unchecked Sendable {
+    private let lock = NSLock()
     private var previousTicks: [UInt64]?
 
     public init() {}
@@ -15,15 +17,17 @@ public final class HostStatisticsSampler: MacMetricsSampling {
         let cpu = sampleCPU()
         let memory = sampleMemory()
         return TelemetrySample(
+            version: .v2,
             cpu: cpu,
             memUsedMB: memory.used,
             memTotalMB: memory.total,
             cores: [],
-            host: nil
+            host: Host.current().name
         )
     }
 
     private func sampleCPU() -> UInt8? {
+        #if os(macOS)
         var count = mach_msg_type_number_t(
             MemoryLayout<host_cpu_load_info_data_t>.size / MemoryLayout<integer_t>.size
         )
@@ -34,22 +38,29 @@ public final class HostStatisticsSampler: MacMetricsSampling {
             }
         }
         guard status == KERN_SUCCESS else { return nil }
-
         let current = [
             UInt64(info.cpu_ticks.0),
             UInt64(info.cpu_ticks.1),
             UInt64(info.cpu_ticks.2),
             UInt64(info.cpu_ticks.3),
         ]
-        defer { previousTicks = current }
-        guard let previous = previousTicks, current.count == previous.count else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        let previous = previousTicks
+        previousTicks = current
+        guard let previous else { return nil }
         let deltas = zip(current, previous).map { $0 >= $1 ? $0 - $1 : 0 }
-        let total = deltas.reduce(0, +)
-        let idle = deltas[Int(CPU_STATE_IDLE)]
-        return MacMetrics.cpuPercent(idleDelta: idle, totalDelta: total)
+        return MacMetrics.cpuPercent(
+            idleDelta: deltas[Int(CPU_STATE_IDLE)],
+            totalDelta: deltas.reduce(0, +)
+        )
+        #else
+        return nil
+        #endif
     }
 
     private func sampleMemory() -> (used: UInt32?, total: UInt32?) {
+        #if os(macOS)
         var count = mach_msg_type_number_t(
             MemoryLayout<vm_statistics64_data_t>.size / MemoryLayout<integer_t>.size
         )
@@ -74,5 +85,8 @@ public final class HostStatisticsSampler: MacMetricsSampling {
             compressedPages: 0,
             totalBytes: ProcessInfo.processInfo.physicalMemory
         )
+        #else
+        return (nil, nil)
+        #endif
     }
 }

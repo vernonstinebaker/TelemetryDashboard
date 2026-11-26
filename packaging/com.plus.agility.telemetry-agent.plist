@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.plus.agility.telemetry-agent</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/local/bin/telemetry-agent</string>
+		<string>--port</string>
+		<string>5280</string>
+		<string>--bind</string>
+		<string>127.0.0.1</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/tmp/telemetry-agent.stderr.log</string>
+	<key>StandardOutPath</key>
+	<string>/tmp/telemetry-agent.stdout.log</string>
+</dict>
+</plist>
