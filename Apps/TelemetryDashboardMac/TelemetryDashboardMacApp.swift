@@ -1,36 +1,81 @@
+import AppKit
 import SwiftUI
 
+/// AppKit lifecycle, following HealthData's menu-bar app pattern. This keeps
+/// the dashboard window and the status item reliable outside Xcode.
+@MainActor
 @main
-struct TelemetryDashboardMacApp: App {
-    @State private var model = DashboardModel()
-    @Environment(\.scenePhase) private var scenePhase
+final class TelemetryDashboardMacApp: NSObject, NSApplicationDelegate {
+    private let model = DashboardModel()
+    private var statusItem: NSStatusItem?
+    private var window: NSWindow?
 
-    var body: some Scene {
-        MenuBarExtra {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("CPU \(model.sample.cpu.map(String.init) ?? "--")%")
-                Text("Memory \(model.sample.memUsedMB.map(String.init) ?? "--") MB")
-                Divider()
-                Button("Refresh") {
-                    Task { await model.refresh() }
-                }
-                Button("Quit") {
-                    NSApplication.shared.terminate(nil)
-                }
-            }
-            .padding()
-        } label: {
-            Image(systemName: "gauge.medium")
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.start() }
-        }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.image = NSImage(
+            systemSymbolName: "gauge.medium",
+            accessibilityDescription: "Telemetry Dashboard"
+        )
+        let menu = NSMenu()
+        let open = NSMenuItem(
+            title: "Open Dashboard",
+            action: #selector(openDashboard),
+            keyEquivalent: ""
+        )
+        open.target = self
+        let refresh = NSMenuItem(
+            title: "Refresh",
+            action: #selector(refresh),
+            keyEquivalent: "r"
+        )
+        refresh.target = self
+        let quit = NSMenuItem(
+            title: "Quit Telemetry",
+            action: #selector(quit),
+            keyEquivalent: "q"
+        )
+        quit.target = self
+        menu.addItem(open)
+        menu.addItem(NSMenuItem.separator())
+        menu.addItem(refresh)
+        menu.addItem(quit)
+        item.menu = menu
+        statusItem = item
 
-        WindowGroup {
-            MacDashboardView()
-                .environment(model)
-                .task { model.start() }
+        model.start()
+        openDashboard()
+    }
+
+    @objc private func openDashboard() {
+        if window == nil {
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 880, height: 680),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                backing: .buffered,
+                defer: false
+            )
+            window.title = "Telemetry"
+            window.minSize = NSSize(width: 720, height: 540)
+            window.center()
+            window.contentView = NSHostingView(
+                rootView: MacDashboardView().environment(model)
+            )
+            window.isReleasedWhenClosed = false
+            self.window = window
         }
-        .windowStyle(.automatic)
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func refresh() {
+        Task { await model.refresh() }
+    }
+
+    @objc private func quit() {
+        NSApp.terminate(nil)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        model.stop()
     }
 }

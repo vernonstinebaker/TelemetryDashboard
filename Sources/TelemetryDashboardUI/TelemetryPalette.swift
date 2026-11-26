@@ -1,12 +1,69 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
-/// Frozen C6 colours from Spark's `crates/ui/src/layout.rs`.
+/// Frozen C6 colours for dark mode, paired with light-mode equivalents so the
+/// dashboard feels native on both platforms.
 public enum TelemetryPalette {
-    public static let background = Color(red: 0x0A / 255, green: 0x0A / 255, blue: 0x0A / 255)
-    public static let card = Color(red: 0x16 / 255, green: 0x16 / 255, blue: 0x16 / 255)
-    public static let track = Color(red: 0x24 / 255, green: 0x24 / 255, blue: 0x24 / 255)
+    private static func adaptive(
+        light: (Double, Double, Double),
+        dark: (Double, Double, Double)
+    ) -> Color {
+        #if os(iOS)
+        Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: dark.0, green: dark.1, blue: dark.2, alpha: 1)
+                : UIColor(red: light.0, green: light.1, blue: light.2, alpha: 1)
+        })
+        #else
+        Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? NSColor(red: dark.0, green: dark.1, blue: dark.2, alpha: 1)
+                : NSColor(red: light.0, green: light.1, blue: light.2, alpha: 1)
+        })
+        #endif
+    }
+
+    public static let background = adaptive(
+        light: (0.965, 0.965, 0.975),
+        dark: (0.055, 0.055, 0.06)
+    )
+    public static let card = adaptive(
+        light: (1, 1, 1),
+        dark: (0.105, 0.11, 0.12)
+    )
+    public static let raisedCard = adaptive(
+        light: (0.955, 0.955, 0.97),
+        dark: (0.14, 0.145, 0.155)
+    )
+    public static let track = adaptive(
+        light: (0.88, 0.88, 0.9),
+        dark: (0.19, 0.19, 0.21)
+    )
+    public static let edge = adaptive(
+        light: (0, 0, 0),
+        dark: (1, 1, 1)
+    )
+
     public static let green = Color(red: 0x76 / 255, green: 0xB9 / 255, blue: 0x00 / 255)
-    public static let white = Color(red: 0xF2 / 255, green: 0xF2 / 255, blue: 0xF2 / 255)
-    public static let dim = Color(red: 0x8A / 255, green: 0x8A / 255, blue: 0x8A / 255)
     public static let amber = Color(red: 0xF0 / 255, green: 0xA0 / 255, blue: 0x30 / 255)
+    public static let teal = Color(red: 0.22, green: 0.55, blue: 0.48)
+    public static let deviceAccent = Color(red: 0.80, green: 0.85, blue: 0.55)
+    public static let deviceTile = Color(red: 0.15, green: 0.24, blue: 0.14)
+
+    public static let ink = adaptive(
+        light: (0.11, 0.12, 0.14),
+        dark: (0.96, 0.96, 0.97)
+    )
+    public static let muted = adaptive(
+        light: (0.36, 0.38, 0.42),
+        dark: (0.66, 0.67, 0.70)
+    )
+
+    /// Legacy C6 names retained for the frozen-panel contract.
+    public static let white = ink
+    public static let dim = muted
 }

@@ -62,8 +62,12 @@ xcodebuild -project TelemetryDashboard.xcodeproj -scheme TelemetryDashboardiOS \
   CODE_SIGNING_ALLOWED=NO build
 xcodebuild -project TelemetryDashboard.xcodeproj -scheme TelemetryDashboardMac \
   -sdk macosx -destination 'generic/platform=macOS' \
-  CODE_SIGNING_ALLOWED=NO build
+  -allowProvisioningUpdates build
 ```
+
+Signing follows the sibling apps (`DEVELOPMENT_TEAM=""`, Automatic,
+`-allowProvisioningUpdates`). The Mac app uses an AppKit status-item delegate,
+as HealthData does, for a reliable window.
 
 No flashing, serial access, Wi-Fi provisioning, or credential entry is part of
 these gates. The Spark HTTP API is unauthenticated and read-only; local-network

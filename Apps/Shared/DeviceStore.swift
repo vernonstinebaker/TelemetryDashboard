@@ -5,8 +5,8 @@ import TelemetryDashboardKit
 @MainActor
 @Observable
 public final class DeviceStore {
-    public private(set) var devices: [DeviceDescriptor] = [.localMac]
-    public private(set) var selectedID: String = AppIdentity.localMacID
+    public private(set) var devices: [DeviceDescriptor] = [.localAgent, .localMac]
+    public private(set) var selectedID: String = DeviceDescriptor.localAgent.id
 
     private let fileURL: URL?
 
@@ -14,7 +14,7 @@ public final class DeviceStore {
         self.fileURL = directory?.appendingPathComponent("devices.json", isDirectory: false)
         self.devices = Self.load(from: directory)
         if devices.contains(where: { $0.id == selectedID }) == false {
-            selectedID = devices.first?.id ?? AppIdentity.localMacID
+            selectedID = devices.first?.id ?? DeviceDescriptor.localAgent.id
         }
     }
 
@@ -43,8 +43,16 @@ public final class DeviceStore {
     }
 
     public func merge(discovered: [DeviceDescriptor]) {
+        let wasOnlyLocal = devices.allSatisfy {
+            $0.id == AppIdentity.localMacID || $0.id == DeviceDescriptor.localAgent.id
+        }
         for device in discovered where devices.contains(where: { $0.id == device.id }) == false {
             devices.append(device)
+        }
+        // Auto-attach to the first discovered agent so the view starts showing
+        // data without a manual tap.
+        if wasOnlyLocal, let first = discovered.first {
+            selectedID = first.id
         }
         save()
     }
@@ -64,11 +72,12 @@ public final class DeviceStore {
     }
 
     nonisolated private static func load(from directory: URL?) -> [DeviceDescriptor] {
-        guard let directory else { return [.localMac] }
+        let defaults = [DeviceDescriptor.localAgent, .localMac]
+        guard let directory else { return defaults }
         let url = directory.appendingPathComponent("devices.json", isDirectory: false)
-        guard let data = try? Data(contentsOf: url), data.count <= 8_192 else { return [.localMac] }
-        guard let state = try? JSONDecoder().decode(SavedDevices.self, from: data) else { return [.localMac] }
-        return [.localMac] + state.devices
+        guard let data = try? Data(contentsOf: url), data.count <= 8_192 else { return defaults }
+        guard let state = try? JSONDecoder().decode(SavedDevices.self, from: data) else { return defaults }
+        return defaults + state.devices
     }
 }
 

@@ -11,6 +11,7 @@ public final class DashboardModel {
     public private(set) var status: LinkStatus = .waiting
     public private(set) var reason: String? = "Waiting for an agent"
     public private(set) var isRefreshing = false
+    public private(set) var cpuHistory: [Double] = []
     public let store: DeviceStore
 
     private let fetcher: any SparkFetching
@@ -82,7 +83,13 @@ public final class DashboardModel {
         } else {
             reason = "No agent selected"
         }
-        if didReceive { receivedAt = now() }
+        if didReceive {
+            receivedAt = now()
+            if let cpu = sample.cpu {
+                cpuHistory.append(Double(cpu))
+                if cpuHistory.count > 32 { cpuHistory.removeFirst(cpuHistory.count - 32) }
+            }
+        }
         status = Freshness.status(ageMilliseconds: Freshness.ageMilliseconds(from: receivedAt, now: now()))
         writeSnapshot()
         return sample

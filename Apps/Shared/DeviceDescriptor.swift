@@ -19,9 +19,18 @@ public struct DeviceDescriptor: Codable, Sendable, Equatable, Identifiable {
 
     public static let localMac = DeviceDescriptor(
         id: AppIdentity.localMacID,
-        name: "This Mac",
+        name: "This Mac (built-in)",
         endpoint: nil,
         source: .localMac
+    )
+
+    /// Default local agent endpoint. The standalone Swift agent listens on
+    /// loopback by default, so the view attaches without Bonjour or settings.
+    public static let localAgent = DeviceDescriptor(
+        id: "configured-127.0.0.1-5280",
+        name: "This Mac",
+        endpoint: URL(string: "http://127.0.0.1:5280"),
+        source: .sparkWiFi
     )
 
     /// Rejects malformed or hostile discovery data rather than guessing.

@@ -228,5 +228,14 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
   sampler, added `AgentSettingsView` for explicit Tailscale/WAN endpoints.
 - Added the reviewed launchd plist and systemd unit under `packaging/`.
 - Polished the panel with gradient rings, status pill, glass cards and a gauge
-  App Icon (1024 PNG + generated `.icns`). UI appearance on a real simulator or
-  device is still unverified.
+  App Icon (1024 PNG + generated `.icns`).
+- Reworked the Mac dashboard after review: smaller window like HealthData,
+  adaptive palette and card surfaces, CPU history card, and a `DevicePanelCard`
+  that mirrors the physical display (title/status, three rings with sub-values,
+  CPU-core heat strip, two green device-temp/power tiles).
+- Switched the Mac app to HealthData's AppKit `NSApplicationDelegate` + status
+  item pattern so the window and menu-bar item are reliable outside Xcode.
+- Configured signing like the sibling apps (`DEVELOPMENT_TEAM=""`,
+  Automatic, `-allowProvisioningUpdates`); the local Debug Mac build is now
+  properly signed and builds successfully. UI capture was blocked because the
+  Mac was locked; rerun the screenshot after the human unlocks it.
