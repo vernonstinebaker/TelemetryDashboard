@@ -1,0 +1,208 @@
+# TelemetryDashboard — Active TDD Plan
+
+This file is the single source of truth for implementation. Read `AGENTS.md`
+first. Do not start work from chat history or treat an unchecked task as done.
+
+## Resume here — read this first
+
+| Field | Value |
+|---|---|
+| Status | `in_progress` |
+| Active phase | Phase 4 — verification, security review, documentation |
+| Last completed task | Phase 3 apps, Bonjour discovery, App Intents and WidgetKit extensions; both platform targets build |
+| WIP notes | macOS-only staging project at `/Volumes/EnvoyUltra/Programming/Swift/TelemetryDashboard`. Spark's Rust work is in flight; its authoritative `PLAN.md` is deliberately untouched. `docs/SPARK_PLAN_PHASE_DRAFT.md` contains the exact text to append to Spark once Phase 6.4/6.5/7 is green and tested. |
+| Files currently dirty | All files are new/untracked; nothing committed. |
+| Last verification | `swift test` green (34 tests); `xcodebuild -target TelemetryDashboardMac -sdk macosx` and `-target TelemetryDashboardiOS -sdk iphonesimulator` both `BUILD SUCCEEDED` with `CODE_SIGNING_ALLOWED=NO`. |
+| Blockers | Real-device/simulator UI verification, App Group entitlement on device, and Spark-side DNS-SD advertisement are all outside this repository's gates. The iOS build logs a non-fatal App Intents SSU training-asset warning. |
+
+**Status values:** `not_started` · `in_progress` · `blocked` · `phase_complete` · `done`.
+
+## 1. Strategy
+
+### Decision
+
+Build one Swift package (`TelemetryDashboardKit`, `TelemetryDashboardUI`) plus separate
+iPhone/iPad, Mac, and two WidgetKit extension targets in a JSON-format Xcode
+project, following `../HealthData`. Swift 6 strict concurrency, iOS/macOS 27,
+Swift Testing. The SwiftUI panel is a faithful re-creation of the frozen
+`crates/ui/src/layout.rs` constants from Spark; it is **not** the LVGL renderer
+and cannot claim pixel identity.
+
+Telemetry has two sources. On macOS the app samples its own CPU and memory via
+public Darwin APIs and renders them in the same frozen panel; GPU, SoC
+temperature and SoC power draw have no public system-wide API and stay `--`.
+Remote sources are Spark hosts discovered on a trusted LAN and read from
+`GET /stat?v=2`. The host API is unauthenticated, so discovery is opt-in on the
+host and read-only here. No Wi-Fi credentials, provisioning, OTA, touch, or
+board writes are in scope.
+
+### Explicitly out of scope
+
+- Changing the Rust host or firmware as part of this repository; the Spark
+  DNS-SD advertisement is staged in `docs/SPARK_PLAN_PHASE_DRAFT.md` only.
+- Editing `../HealthData`, including its deliberate no-Bonjour test.
+- Live Activities, Siri phrases that mutate device state, push notifications,
+  iCloud sync, analytics, or any third-party upload.
+- Pixel-identical LVGL output, Android, watchOS, tvOS, visionOS.
+
+## 2. Wire contract (frozen from Spark)
+
+`stat <cpu> <gpu> <mem_used_mb> <mem_total_mb> <temp_c> <power_dw> <cores> <host> [<gpu_mhz> <gpu_stuck>]`
+
+- v1: 9 tokens; v2: 11 tokens. `-` means unknown; never coerce to zero.
+- Percent 0–100, memory 0–2,147,483,647 MB, temperature -50–150 °C, power
+  0–100,000 deciwatts, up to 32 cores, host 1–63 safe ASCII chars, GPU MHz
+  0–10,000, stuck flag 0/1/`-`. Line limit 256 bytes including newline.
+- A sample at age `<5000 ms` is ONLINE; at `>=5000 ms` it is stale. USB feed
+  suppresses Wi-Fi while younger than 3000 ms.
+- `GET /healthz` is available for identity validation, but remote responses are
+  deliberately redacted; never depend on its display details.
+
+## 3. Mandatory TDD loop
+
+For every behavior or bug fix:
+
+1. Add the named Swift Testing case or fixture first.
+2. Run only that test and confirm it fails for the intended reason.
+3. Implement the smallest change that makes it pass.
+4. Re-run the focused test, then the affected package suite.
+5. Run `swift build`, `swift test`, and the two `xcodebuild` gates.
+6. Update the task checkbox, **Resume here**, and the append-only progress log.
+
+Tests use fakes and `Fixtures/` golden lines. No test uses a real board, a real
+Wi-Fi password, a production host, a fixed port, or a live GPU.
+
+## 4. Phases and tasks
+
+### Phase 0 — Scaffolding and authoritative docs
+
+- [x] **0.1 Repository skeleton.** `AGENTS.md`, this `PLAN.md`, `README.md`,
+      `Package.swift`, `docs/`, `Fixtures/`, app/extension directories.
+- [x] **0.2 Spark phase draft.** `docs/SPARK_PLAN_PHASE_DRAFT.md` records the
+      Rust-side DNS-SD phase to append after Spark's current work is green.
+- [x] **0.3 Xcode JSON project.** Generate with `swiftpm2xcproj`, add iOS/Mac
+      app and two widget targets, bundle IDs, Info.plist keys, entitlements,
+      deployment targets and schemes. Verify both `xcodebuild` gates.
+
+### Phase 1 — Foundation Kit
+
+- [x] **1.1 Bounded sample model.** `TelemetrySample` with optional metrics, at
+      most 32 cores, source, receive time. Tests: `sample_keeps_missing_metrics_nil`,
+      `sample_caps_cores_at_32`.
+- [x] **1.2 Strict stat parser.** Allocation-light v1/v2 tokenizer with all or
+      nothing commit. Tests: `parser_accepts_golden_v1`,
+      `parser_accepts_golden_v2`, `parser_rejects_wrong_token_count`,
+      `parser_rejects_out_of_range`, `parser_rejects_oversized_line`,
+      `parser_rejects_bad_core_list`, `parser_rejects_non_ascii_host`,
+      `parser_keeps_unknowns_nil`.
+- [x] **1.3 Freshness and status.** Testable clock injection; 5 s ONLINE
+      boundary and stale rendering verdict. Tests: `fresh_at_exactly_5000ms`,
+      `stale_after_5000ms`, `unknown_age_is_not_online`.
+- [x] **1.4 Snapshot codec.** Bounded `Codable` App Group snapshot with fake
+      directory. Tests: `snapshot_round_trip`, `snapshot_rejects_truncated_json`,
+      `snapshot_preserves_nil_metrics`.
+- [x] **1.5 Fetch protocol and fake.** `SparkFetching` with URLSession
+      implementation and an in-memory fake; no discovery in the Kit.
+      Tests: `fetcher_parses_v2_body`, `fetcher_rejects_non_200`,
+      `fetcher_rejects_oversized_body`.
+
+**Exit:** `swift build`/`swift test` green; no Network/SwiftUI import in Kit.
+
+### Phase 2 — Shared SwiftUI panel
+
+- [x] **2.1 Palette and geometry.** Frozen colours and 480×480 coordinates from
+      Spark. Tests: `palette_matches_c6_constants`,
+      `ring_geometry_matches_c6_constants`.
+- [x] **2.2 Panel view.** Three rings, core cells, two tiles, title/status/
+      reason, `--` for missing, grey stale rings, amber clock-stuck, degree and
+      one-decimal watt formatting. Tests: `panel_formats_power`,
+      `panel_formats_temperature`, `panel_renders_missing_as_dash`,
+      `panel_heat_boundaries`.
+- [x] **2.3 Widget family variants.** Compact panel for small/medium system
+      families. Tests: `compact_panel_uses_same_snapshot`.
+
+**Exit:** UI package tests green; no networking in `TelemetryDashboardUI`.
+
+### Phase 2L — Local Mac telemetry
+
+- [x] **2L.1 Sampler protocol.** `MacMetricsSampling` in the Kit returns a
+      `TelemetrySample`; macOS implementation uses `host_statistics64` CPU ticks
+      and VM page counts behind a fakeable interface. Tests:
+      `mac_cpu_delta_matches_known_ticks`, `mac_memory_never_underflows`,
+      `mac_unavailable_metrics_are_nil`.
+- [x] **2L.2 Honest gap contract.** GPU utilisation, SoC temperature and SoC
+      power draw stay `nil` on macOS; document why and assert it in tests.
+      Tests: `mac_gpu_temperature_power_are_unavailable`.
+- [x] **2L.3 Local source identity.** A distinct `DeviceSource.localMac` identity
+      persists across launches and never collides with discovered host IDs.
+      Tests: `local_mac_id_is_stable`, `local_mac_id_differs_from_remote`.
+
+**Exit:** Mac target sampler tests green; no private API or guessed metric.
+
+### Phase 3 — Apps, discovery, App Intents, widgets
+
+- [x] **3.1 Discoverer.** `NWBrowser` for `_sparkesp32._tcp` behind a protocol,
+      Info.plist local-network keys, stubbed fake browser. Tests:
+      `discoverer_ignores_duplicate_endpoints`,
+      `discoverer_rejects_oversized_txt`,
+      `discoverer_survives_network_change`.
+- [x] **3.2 Device store and identity.** Stable persisted UUID, endpoint
+      validation and `/healthz` identity check. Tests:
+      `device_id_is_stable`, `device_rejects_unexpected_service_type`.
+- [x] **3.3 iPhone/iPad dashboard.** Fetch, poll, write widget snapshot, device
+      list. Tests: `dashboard_uses_fake_fetcher`,
+      `dashboard_writes_snapshot_after_fetch`.
+- [x] **3.4 Mac menu bar.** Near-live refresh loop and window reuse from
+      HealthData's pattern; switch between local Mac sample and selected remote
+      Spark host. Tests: `menu_model_refreshes_local_mac`,
+      `menu_model_refreshes_with_fake_fetcher`.
+- [x] **3.5 App Intents.** Device entity/query, refresh and status intents,
+      shortcuts provider with stable phrases. Tests: `intent_returns_result`,
+      `device_entity_id_is_stable`, `shortcut_phrase_contains_app_name`.
+- [x] **3.6 Widgets.** App Group snapshot providers and widget bundle for both
+      platforms. Tests: `provider_reads_shared_snapshot`,
+      `provider_uses_expired_policy`.
+
+**Exit:** both `xcodebuild` gates green; no device/HIL claim.
+
+### Phase 4 — Verification and handoff
+
+- [ ] **4.1 Security review.** No secrets, no writes, validated device strings,
+      entitlements scoped, local-network copy reviewed.
+- [ ] **4.2 Documentation.** README quick start, compatibility/gaps, discovery
+      security, and explicit note that Spark-side advertisement is not in this
+      repository.
+- [ ] **4.3 UI verification.** Simulator/device checks only with the
+      `device-interaction` procedure; otherwise mark unverified.
+
+## 5. Progress log (append-only)
+
+### 2026-11-26 — Scaffolding
+
+- Created this repository beside `../HealthData` on this Mac. Added `AGENTS.md`,
+  `PLAN.md`, directory layout and `docs/SPARK_PLAN_PHASE_DRAFT.md`.
+- Confirmed Xcode 27.3 / Swift 6.4.4, `xcodeproj`/`xcprojformatter` and
+  `swiftpm2xcproj` availability; no files were changed in Spark or HealthData.
+- Renamed the project from SparkDashboard to TelemetryDashboard after the user
+  clarified that the Mac itself is also a monitored source (CPU/memory local,
+  GPU/temperature/power honestly `--`); the two-source scope is now recorded in
+  `AGENTS.md` and the Phase 2L plan.
+- No code or tests have been run yet.
+
+### 2026-11-26 — Kit, panel, apps, discovery, intents and widgets
+
+- Renamed the project to TelemetryDashboard and added the two-source scope:
+  local Mac CPU/memory via public Darwin APIs, plus remote Spark hosts.
+- TDD green: 26 Kit tests (strict v1/v2 parser, freshness, snapshot codec,
+  response validation, Mac CPU/memory arithmetic) and 8 UI tests (palette,
+  frozen geometry, formatting, heat boundaries). `swift test` passes.
+- Generated the JSON Xcode project with `swiftpm2xcproj`, then added four
+  targets with `xcodeproj`: iPhone/iPad app, Mac app, and iOS/macOS widget
+  extensions, all sharing the Kit/UI frameworks and an App Group.
+- Implemented `NetServiceBrowser` discovery of `_sparkesp32._tcp` with bounded
+  TXT/endpoint validation, stable service-name device IDs, a dashboard model
+  with 1 s refresh and snapshot writing, App Intents (`RefreshTelemetryIntent`,
+  stable `TelemetryDeviceEntity`, `AppShortcutsProvider` phrase), and a
+  WidgetKit timeline provider/view for both platforms.
+- Both `xcodebuild` target builds succeed with signing disabled. Simulator UI,
+  real Bonjour HIL and device App Group behaviour remain unverified.
