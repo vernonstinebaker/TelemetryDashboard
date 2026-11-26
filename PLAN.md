@@ -206,3 +206,6 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
   WidgetKit timeline provider/view for both platforms.
 - Both `xcodebuild` target builds succeed with signing disabled. Simulator UI,
   real Bonjour HIL and device App Group behaviour remain unverified.
+- Created the private Gitea repository `vds/TelemetryDashboard` on
+  `orangepi:3000` with `tea`, added `origin`, and pushed the first commit.
+  Registered a two-hourly OpenCode automation that pushes `main` to `origin`.

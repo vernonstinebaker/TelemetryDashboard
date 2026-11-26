@@ -12,9 +12,16 @@ fetched through a private API. Remote Spark hosts supply those fields normally.
 
 ## Status
 
-Phase 0 scaffolding is in place; the Kit and apps are being implemented under
-TDD. See `PLAN.md` for the authoritative state. This repository does **not**
-contain Rust code and does not modify the Spark checkout or the HealthData app.
+The Kit, shared panel, both apps, App Intents and widgets are implemented; see
+`PLAN.md` for the authoritative state. This repository does **not** contain
+Rust code and does not modify the Spark checkout or the HealthData app.
+
+## Remote
+
+Hosted privately on Gitea at `http://orangepi:3000/vds/TelemetryDashboard`,
+clone URL `git@orangepi:vds/TelemetryDashboard.git`. An OpenCode automation
+pushes `main` to `origin` every two hours; the agent also pushes after each
+completed phase.
 
 ## Layout
 
