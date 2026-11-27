@@ -66,7 +66,11 @@ final class TelemetryDashboardMacApp: NSObject, NSApplicationDelegate {
             )
             window.title = "Telemetry"
             window.minSize = NSSize(width: 720, height: 540)
-            window.center()
+            let autosaveName = "TelemetryDashboardMainWindow"
+            if window.setFrameUsingName(autosaveName) == false {
+                window.center()
+            }
+            window.setFrameAutosaveName(autosaveName)
             window.contentView = NSHostingView(
                 rootView: MacDashboardView().environment(model)
             )
