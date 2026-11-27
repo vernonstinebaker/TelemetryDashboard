@@ -6,10 +6,12 @@ a lightweight Swift `telemetry-agent` samples the Mac's CPU/memory and serves
 frozen 480×480 panel, WidgetKit widgets and App Intents.
 
 The agent reads GPU utilisation from IOAccelerator, SoC/PMU temperature from
-the AppleVendor HID sensors, and per-core CPU from `host_processor_info`.
-Package power needs a privileged SMC helper (what Stats/iStat install), so the
-local power gauge stays `--` unless that helper exists; nothing is guessed.
-Remote Spark hosts supply their own power and GPU-clock fields normally.
+the AppleVendor HID sensors, and per-core CPU from `host_processor_info`. Mac
+power is a best-effort IOReport rail: the Mac mini can expose package-like
+values, while the MacBook Air often exposes only the GPU rail, so low or zero
+readings are shown as `--` rather than a false `0.0 W`. True total wall power
+needs a privileged SMC helper (what Stats/iStat install). Remote Spark hosts
+supply their own total power and GPU-clock fields normally.
 
 ## Discovery
 
@@ -18,11 +20,12 @@ apps attach automatically. Bonjour does **not** cross routers or Tailscale, so
 for wide-area use add the agent in Settings by its Tailscale MagicDNS name or
 routable IP. There is no cloud relay or directory service.
 
-Seeded sources are the local Mac agent (`127.0.0.1:5280`) and the Rust Spark
-host (`spark-f276:8787`). a MacBook Air's Swift agent is installed as a launchd
-LaunchAgent and is discovered over Bonjour; it does not need a hardcoded entry.
-Deleted devices stay deleted (saved state is authoritative after the first
-seed migration).
+Seeded sources are the local Mac agent (`127.0.0.1:5280`), the Rust Spark host
+(`spark-f276:8787`), and a MacBook Air. Both Mac agents are installed as launchd
+LaunchAgents; a MacBook Air is also discovered over Bonjour. Deleted devices
+stay deleted (saved state is authoritative after the seed migration). On a Mac
+whose provisioning profile lacks the App Group, device order and settings fall
+back to the app's sandbox Application Support directory.
 
 ## Running the agent
 
@@ -35,6 +38,15 @@ swift build -c release
 
 Example service definitions are in `packaging/` (launchd plist and systemd
 unit). They are reviewed artifacts, not auto-installed.
+
+## Dashboard behavior
+
+- One card per device, modeled on the physical panel.
+- Memory reads `used/total GB`.
+- Cards support drag-to-reorder (press-and-drag on macOS, press-and-hold then
+  drag on iPhone/iPad); the order persists.
+- Mac window size and position persist between launches.
+- iPad uses a sidebar in regular width; iPhone remains single-column.
 
 ## Status
 

@@ -8,12 +8,12 @@ first. Do not start work from chat history or treat an unchecked task as done.
 | Field | Value |
 |---|---|
 | Status | `in_progress` |
-| Active phase | Phase 4 — verification, security review, documentation |
-| Last completed task | Standalone Swift `telemetry-agent` (bounded HTTP + Bonjour publisher + launchd/systemd examples); dashboard converted to a pure view with manual endpoint settings |
+| Active phase | Phase 4 — optional privileged power helper and release docs |
+| Last completed task | Cross-device dashboard: per-device cards, adaptive iPad sidebar, persisted drag reorder, Mac window autosave, used/total GB memory, launchd agents on a Mac and a MacBook Air |
 | WIP notes | macOS-only staging project at `/Volumes/EnvoyUltra/Programming/Swift/TelemetryDashboard`. Spark's Rust work is in flight; its authoritative `PLAN.md` is deliberately untouched. `docs/SPARK_PLAN_PHASE_DRAFT.md` contains the exact text to append to Spark once Phase 6.4/6.5/7 is green and tested. |
-| Files currently dirty | All files are new/untracked; nothing committed. |
-| Last verification | `swift test` green (46 tests); `xcodebuild -target TelemetryDashboardMac -sdk macosx` and `-target TelemetryDashboardiOS -sdk iphonesimulator` both `BUILD SUCCEEDED` with `CODE_SIGNING_ALLOWED=NO`; agent smoke-tested over loopback with curl (`/stat?v=2`, `/healthz`). |
-| Blockers | Real-device/simulator UI verification, App Group entitlement on device, and Spark-side DNS-SD advertisement are all outside this repository's gates. The iOS build logs a non-fatal App Intents SSU training-asset warning. |
+| Files currently dirty | None; `main` is clean and pushed. |
+| Last verification | `swift test` green (47 tests); signed iOS device build and Mac build succeed; iPhone, iPad Pro, and iPad mini verified with screenshots; Mac app installed at `~/Applications/Telemetry.app`; local agent runs under launchd. |
+| Blockers | True total Mac power needs a privileged SMC helper (IOReport only exposes live GPU/CPU rails, and the MacBook Air exposes no live CPU energy). Spark-side DNS-SD is still staged only. |
 
 **Status values:** `not_started` · `in_progress` · `blocked` · `phase_complete` · `done`.
 
@@ -30,8 +30,8 @@ and cannot claim pixel identity.
 
 Telemetry has two sources. A standalone Swift `telemetry-agent` samples the
 Mac's CPU and memory via public Darwin APIs and serves the frozen stat v2 wire
-format; GPU, SoC temperature and SoC power draw have no public system-wide API
-and stay `--`. The dashboard is view-only. Remote sources are Spark hosts
+format; GPU utilisation and temperature are live, while power is a
+best-effort IOReport rail (not total wall power). The dashboard is view-only. Remote sources are Spark hosts
 discovered on a trusted LAN, or configured explicitly for Tailscale/WAN, and
 read from `GET /stat?v=2`. APIs are unauthenticated and read-only, so discovery
 is opt-in and LAN-only. No Wi-Fi credentials, provisioning, OTA, touch, or board
@@ -131,9 +131,10 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
       line) for `/stat?v=2`, `/stat` and `/healthz`, with no-store responses.
       Tests: `parsesStatV2AndHealth`, `protocolVersionUsesLastV`,
       `rejectsBadRequests`, `emitsV1AndV2Lines`, `healthNeverCarriesSecrets`.
-- [x] **2L.2 Sampler and publisher.** `MacSystemSampler` uses public Darwin
-      `host_statistics64` counters; GPU/temperature/power stay nil.
-      `AgentDiscovery` publishes `_sparkesp32._tcp` with bounded TXT records.
+- [x] **2L.2 Sampler and publisher.** `MacSystemSampler` uses Darwin CPU/VM
+      counters, IOAccelerator GPU utilisation, AppleVendor HID temperature, and
+      IOReport power rails. `AgentDiscovery` publishes `_sparkesp32._tcp` with
+      bounded TXT records (including `kind=mac`).
       Tests: `mac_cpu_delta_matches_known_ticks`, `mac_memory_never_underflows`,
       `mac_gpu_temperature_power_are_unavailable`.
 - [x] **2L.3 CLI and service artifacts.** Strict bounded flags (`--port`,
@@ -143,13 +144,15 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
       `rejectsInvalidInput`. No installer is executed.
 - [x] **2L.4 View-only dashboard.** The apps no longer sample; the Mac app has
       no sampler. Settings allow explicit remote endpoints for Tailscale/WAN,
-      where Bonjour cannot reach.
+      where Bonjour cannot reach. Cards show memory as `used/total GB`, persist
+      drag order, and the Mac window restores its frame. iPads use an adaptive
+      sidebar in regular width; iPhones stay single-column.
 
-**Exit:** Mac target sampler tests green; no private API or guessed metric.
+**Exit:** Mac target sampler tests green; IOReport/HID paths documented; no guessed metric.
 
 ### Phase 3 — Apps, discovery, App Intents, widgets
 
-- [x] **3.1 Discoverer.** `NWBrowser` for `_sparkesp32._tcp` behind a protocol,
+- [x] **3.1 Discoverer.** `NetServiceBrowser` for `_sparkesp32._tcp` behind a protocol,
       Info.plist local-network keys, stubbed fake browser. Tests:
       `discoverer_ignores_duplicate_endpoints`,
       `discoverer_rejects_oversized_txt`,
@@ -257,3 +260,19 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
 - Corrected the local agent's source label to `local` rather than `via Wi-Fi`.
 - Mac power remains `--` on macOS because package power needs a privileged
   SMC helper; Spark's card shows real power (e.g. 86.7 W).
+
+### 2026-11-27 — Cross-device polish and persistence
+
+- iOS app rebuilt with the corrected framework rpath and widget `NSExtension`;
+  installed and verified on iPhone, iPad Pro, and iPad mini. iPad Pro/mini use
+  an adaptive `NavigationSplitView` sidebar in regular width.
+- Device cards support SDK 27 drag-to-reorder; the order persists via
+  `DeviceStore.reorder`.
+- Mac window size/position persist through `NSWindow` frame autosave.
+- Memory sub-labels render as `used/total GB`; zero-effective power is shown as
+  `--` instead of a false `0.0 W`.
+- Both Mac agents run under launchd. a MacBook Air was redeployed and advertises
+  over Bonjour again. This Mac persists devices in its sandbox Application
+  Support because the current provisioning profile lacks the App Group.
+- Spark is seeded (`spark-f276:8787`) and supplies true total power.
+- Remaining gap: true total Mac power requires a privileged SMC helper.
