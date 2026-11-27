@@ -4,11 +4,11 @@ import IOKit
 /// Reads the sensors macOS exposes without a privileged helper:
 /// - GPU utilisation from the IOAccelerator performance statistics
 /// - SoC/PMU temperature from the AppleVendor HID temperature sensors
+/// - GPU/package power from IOReport's Energy Model where available
 ///
-/// Package power requires a privileged SMC helper (what Stats/iStat use), so
-/// it deliberately stays nil rather than reporting a guessed value.
+/// Package-wide system power still needs a privileged SMC helper, so the UI
+/// labels the local value as GPU power rather than inventing a total.
 final class MacSensorReader: @unchecked Sendable {
-    private let powerReader = IOReportPowerReader()
     private typealias CreateFn = @convention(c) (CFAllocator?) -> OpaquePointer?
     private typealias CopyServicesFn = @convention(c) (OpaquePointer?) -> CFArray?
     private typealias CopyPropertyFn = @convention(c) (OpaquePointer?, CFString) -> CFTypeRef?
@@ -20,6 +20,7 @@ final class MacSensorReader: @unchecked Sendable {
     private let copyProperty: CopyPropertyFn?
     private let copyEvent: CopyEventFn?
     private let getFloat: GetFloatFn?
+    private let powerReader = IOReportPowerReader()
 
     init() {
         let handle = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW)
@@ -66,13 +67,16 @@ final class MacSensorReader: @unchecked Sendable {
         return nil
     }
 
-    /// Hottest PMU die sensor (`tdev*`/`tdie*`). Returns Celsius.
+    /// Hottest PMU die sensor (`tdev*`/`tdie*`). Returns Celsius. The client is
+    /// created per read and released immediately; a long-lived client can stop
+    /// returning services after the HID event system refreshes.
     func temperatureCelsius() -> Int16? {
         guard let create, let copyServices, let copyProperty, let copyEvent, let getFloat,
-              let client = create(kCFAllocatorDefault),
-              let array = copyServices(client)
+              let client = create(kCFAllocatorDefault)
         else { return nil }
+        defer { Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(client)).release() }
 
+        guard let array = copyServices(client) else { return nil }
         let count = CFArrayGetCount(array)
         var hottest: Double?
         for index in 0..<count {
