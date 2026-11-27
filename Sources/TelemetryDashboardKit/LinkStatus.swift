@@ -8,6 +8,7 @@ public enum LinkStatus: String, Sendable, Codable, Equatable {
 
 public enum TelemetrySource: String, Sendable, Codable, Equatable {
     case localMac
+    case localAgent
     case sparkUSB
     case sparkWiFi
     case unknown

@@ -18,6 +18,12 @@ apps attach automatically. Bonjour does **not** cross routers or Tailscale, so
 for wide-area use add the agent in Settings by its Tailscale MagicDNS name or
 routable IP. There is no cloud relay or directory service.
 
+Seeded sources are the local Mac agent (`127.0.0.1:5280`) and the Rust Spark
+host (`spark-f276:8787`). a MacBook Air's Swift agent is installed as a launchd
+LaunchAgent and is discovered over Bonjour; it does not need a hardcoded entry.
+Deleted devices stay deleted (saved state is authoritative after the first
+seed migration).
+
 ## Running the agent
 
 ```sh

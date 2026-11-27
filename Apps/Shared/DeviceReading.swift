@@ -35,7 +35,12 @@ public struct DeviceReading: Identifiable, Sendable, Equatable {
     public var statusDetail: String {
         switch status {
         case .online:
-            return device.source == .sparkUSB ? "via USB" : "via Wi-Fi"
+            switch device.source {
+            case .localAgent: return "local"
+            case .sparkUSB: return "via USB"
+            case .sparkWiFi: return "via Wi-Fi"
+            case .localMac, .unknown: return "online"
+            }
         case .stale:
             return "stale"
         case .waiting:

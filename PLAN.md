@@ -245,5 +245,15 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
   (AppleVendor HID sensors) and per-core CPU (`host_processor_info`). Package
   power remains `--` because it needs a privileged SMC helper; this is
   documented rather than guessed.
-- Hit the macOS lock screen during capture, so the final visual comparison is
-  still unverified; rerun the screenshot after the human unlocks the Mac.
+- Removed the duplicated Settings toolbar button, left-aligned the sidebar
+  actions, and deduplicated devices by host label (configured carrier wins over
+  Bonjour). Device deletions now persist: saved state is authoritative after a
+  one-time seed migration.
+- Seeded the Rust Spark agent (`spark-f276:8787`) so its full stat line,
+  including GPU clock and power draw, appears as a card.
+- Deployed `telemetry-agent` to a MacBook Air as a launchd LaunchAgent; it
+  serves on `0.0.0.0:5280`, advertises `_sparkesp32._tcp`, and is discovered by
+  the dashboard. Verified with curl and `dns-sd`.
+- Corrected the local agent's source label to `local` rather than `via Wi-Fi`.
+- Mac power remains `--` on macOS because package power needs a privileged
+  SMC helper; Spark's card shows real power (e.g. 86.7 W).

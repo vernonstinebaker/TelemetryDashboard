@@ -30,15 +30,14 @@ public struct DeviceDescriptor: Codable, Sendable, Equatable, Identifiable {
         id: "configured-127.0.0.1-5280",
         name: "This Mac",
         endpoint: URL(string: "http://127.0.0.1:5280"),
-        source: .sparkWiFi
+        source: .localAgent
     )
 
-    /// The other Mac on the tailnet/LAN. Bonjour will replace this with the
-    /// discovered service when it is reachable.
-    public static let macBookAir = DeviceDescriptor(
-        id: "configured-a MacBook Air-5280",
-        name: "a MacBook Air",
-        endpoint: URL(string: "http://a MacBook Air:5280"),
+    /// The Rust agent on Spark, reached over the tailnet.
+    public static let spark = DeviceDescriptor(
+        id: "configured-spark-f276-8787",
+        name: "spark-f276",
+        endpoint: URL(string: "http://spark-f276:8787"),
         source: .sparkWiFi
     )
 

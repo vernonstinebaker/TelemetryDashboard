@@ -45,14 +45,16 @@ struct MacDashboardView: View {
                 }
                 .listStyle(.sidebar)
 
-                VStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 6) {
                     Divider()
                     Button { showingSettings = true } label: {
                         Label("Settings", systemImage: "gearshape")
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(.plain)
                     Button { NSApplication.shared.terminate(nil) } label: {
                         Label("Quit Telemetry", systemImage: "power")
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(.plain)
                 }
@@ -92,9 +94,6 @@ struct MacDashboardView: View {
             }
             .background(TelemetryPalette.background)
             .navigationTitle("Telemetry")
-            .toolbar {
-                Button("Settings") { showingSettings = true }
-            }
             .sheet(isPresented: $showingSettings) {
                 AgentSettingsView()
                     .frame(minWidth: 460, minHeight: 420)
