@@ -25,6 +25,7 @@ public final class MacSystemSampler: MacMetricsSampling, @unchecked Sendable {
             memUsedMB: memory.used,
             memTotalMB: memory.total,
             temperatureC: sensors.temperatureCelsius(),
+            powerDeciwatts: sensors.packagePowerWatts().map { UInt32(($0 * 10).rounded()) },
             cores: sampleCoreCPU(),
             host: Host.current().name
         )

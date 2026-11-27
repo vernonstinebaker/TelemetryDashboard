@@ -51,7 +51,8 @@ public final class BonjourDeviceDiscoverer: NSObject, DeviceDiscovering, @unchec
         components.host = host
         components.port = port
         guard let url = components.url else { return nil }
-        return DeviceDescriptor.make(serviceName: name, endpoint: url, displayName: name)
+        let source: TelemetrySource = txt["kind"] == "mac" ? .localAgent : .sparkWiFi
+        return DeviceDescriptor.make(serviceName: name, endpoint: url, displayName: name, source: source)
     }
 
     private func publish() {

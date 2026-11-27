@@ -45,7 +45,8 @@ public struct DeviceDescriptor: Codable, Sendable, Equatable, Identifiable {
     public static func make(
         serviceName: String,
         endpoint: URL,
-        displayName: String? = nil
+        displayName: String? = nil,
+        source: TelemetrySource = .sparkWiFi
     ) -> DeviceDescriptor? {
         guard serviceName.isEmpty == false, serviceName.utf8.count <= 64 else { return nil }
         guard endpoint.scheme?.lowercased() == "http" else { return nil }
@@ -58,7 +59,7 @@ public struct DeviceDescriptor: Codable, Sendable, Equatable, Identifiable {
             id: serviceName,
             name: clean,
             endpoint: endpoint,
-            source: .sparkWiFi
+            source: source
         )
     }
 

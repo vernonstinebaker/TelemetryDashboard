@@ -12,6 +12,7 @@ public final class AgentDiscovery: NSObject {
             "proto": Data("2".utf8),
             "version": Data("1.0".utf8),
             "id": Data(instanceID.utf8),
+            "kind": Data("mac".utf8),
         ]
         self.service = NetService(
             domain: "local.",

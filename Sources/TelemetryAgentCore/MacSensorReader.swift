@@ -8,6 +8,7 @@ import IOKit
 /// Package power requires a privileged SMC helper (what Stats/iStat use), so
 /// it deliberately stays nil rather than reporting a guessed value.
 final class MacSensorReader: @unchecked Sendable {
+    private let powerReader = IOReportPowerReader()
     private typealias CreateFn = @convention(c) (CFAllocator?) -> OpaquePointer?
     private typealias CopyServicesFn = @convention(c) (OpaquePointer?) -> CFArray?
     private typealias CopyPropertyFn = @convention(c) (OpaquePointer?, CFString) -> CFTypeRef?
@@ -31,6 +32,10 @@ final class MacSensorReader: @unchecked Sendable {
         copyProperty = symbol("IOHIDServiceClientCopyProperty", CopyPropertyFn.self)
         copyEvent = symbol("IOHIDServiceClientCopyEvent", CopyEventFn.self)
         getFloat = symbol("IOHIDEventGetFloatValue", GetFloatFn.self)
+    }
+
+    func packagePowerWatts() -> Double? {
+        powerReader?.watts()
     }
 
     func gpuUtilization() -> UInt8? {

@@ -104,7 +104,7 @@ public enum AgentHTTP {
                 cpu: sample.cpu,
                 gpu: sample.gpu,
                 instance: instanceID,
-                note: "package power needs a privileged SMC helper; GPU, temperature and per-core CPU are live"
+                note: "GPU power via IOReport; total system power needs a privileged SMC helper"
             )
             guard let data = try? JSONEncoder().encode(health),
                   let text = String(data: data, encoding: .utf8) else {

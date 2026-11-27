@@ -10,6 +10,7 @@ public struct DeviceCard: View {
     public let sample: TelemetrySample
     public let stale: Bool
     public let selected: Bool
+    public let powerTitle: String
     public let action: () -> Void
 
     public init(
@@ -19,6 +20,7 @@ public struct DeviceCard: View {
         sample: TelemetrySample,
         stale: Bool,
         selected: Bool,
+        powerTitle: String = "DEVICE POWER",
         action: @escaping () -> Void
     ) {
         self.name = name
@@ -27,6 +29,7 @@ public struct DeviceCard: View {
         self.sample = sample
         self.stale = stale
         self.selected = selected
+        self.powerTitle = powerTitle
         self.action = action
     }
 
@@ -98,7 +101,7 @@ public struct DeviceCard: View {
 
                 HStack(spacing: 8) {
                     DeviceTileSmall(title: "DEVICE TEMP", value: PanelFormatting.temperature(celsius: sample.temperatureC))
-                    DeviceTileSmall(title: "DEVICE POWER", value: PanelFormatting.power(deciWatts: sample.powerDeciwatts))
+                    DeviceTileSmall(title: powerTitle, value: PanelFormatting.power(deciWatts: sample.powerDeciwatts))
                 }
             }
             .padding(12)
