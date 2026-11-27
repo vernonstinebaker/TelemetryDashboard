@@ -39,3 +39,10 @@ import Testing
         #expect(high.red >= high.green)
     }
 }
+
+@Suite struct MemoryPairTests {
+    @Test func memoryPairUsesCompactGB() {
+        #expect(PanelFormatting.memoryPair(usedMB: 106_293, totalMB: 130_661) == "106/131 GB")
+        #expect(PanelFormatting.memoryPair(usedMB: nil, totalMB: 130_661) == nil)
+    }
+}

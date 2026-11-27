@@ -103,7 +103,6 @@ public struct DevicePanelCard: View {
     }
 
     private var memoryText: String? {
-        guard let used = sample.memUsedMB, let total = sample.memTotalMB else { return nil }
-        return "\(used)/\(total) MB"
+        PanelFormatting.memoryPair(usedMB: sample.memUsedMB, totalMB: sample.memTotalMB)
     }
 }

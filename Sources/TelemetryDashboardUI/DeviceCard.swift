@@ -101,7 +101,7 @@ public struct DeviceCard: View {
 
                 HStack(spacing: 8) {
                     DeviceTileSmall(title: "DEVICE TEMP", value: PanelFormatting.temperature(celsius: sample.temperatureC))
-                    DeviceTileSmall(title: powerTitle, value: PanelFormatting.power(deciWatts: sample.powerDeciwatts))
+                    DeviceTileSmall(title: powerTitle, value: powerText)
                 }
             }
             .padding(12)
@@ -143,7 +143,11 @@ public struct DeviceCard: View {
     }
 
     private var memoryText: String? {
-        guard let used = sample.memUsedMB, let total = sample.memTotalMB else { return nil }
-        return "\(used)/\(total) MB"
+        PanelFormatting.memoryPair(usedMB: sample.memUsedMB, totalMB: sample.memTotalMB)
+    }
+
+    private var powerText: String {
+        let value = PanelFormatting.power(deciWatts: sample.powerDeciwatts)
+        return value == "0.0W" ? "--" : value
     }
 }

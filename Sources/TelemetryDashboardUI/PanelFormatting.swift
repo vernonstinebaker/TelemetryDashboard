@@ -39,6 +39,14 @@ public enum PanelFormatting {
         return "\(rounded) GB"
     }
 
+    /// Compact `used/total GB` for the ring sub-label, e.g. `106/131 GB`.
+    public static func memoryPair(usedMB: UInt32?, totalMB: UInt32?) -> String? {
+        guard let usedMB, let totalMB else { return nil }
+        let used = (UInt64(usedMB) + 500) / 1_000
+        let total = (UInt64(totalMB) + 500) / 1_000
+        return "\(used)/\(total) GB"
+    }
+
     /// Upstream heat colours: green below 55, interpolating to amber at 100.
     public static func heatRGB(percent: UInt8) -> (red: Double, green: Double, blue: Double) {
         let value = Int(min(percent, 100))
