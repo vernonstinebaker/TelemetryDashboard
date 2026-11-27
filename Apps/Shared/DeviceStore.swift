@@ -8,19 +8,19 @@ public final class DeviceStore {
     public private(set) var devices: [DeviceDescriptor] = []
     public private(set) var selectedID: String = ""
 
-    nonisolated private static let seedVersion = 2
+    nonisolated private static let seedVersion = 3
 
     nonisolated private static var seed: [DeviceDescriptor] {
         #if os(macOS)
-        [.localAgent, .spark]
+        [.localAgent, .spark, .macBookAir]
         #else
-        [.spark]
+        [.spark, .macBookAir]
         #endif
     }
 
     private let fileURL: URL?
 
-    public init(directory: URL? = AppIdentity.directory()) {
+    public init(directory: URL? = DeviceStore.fallbackDirectory()) {
         self.fileURL = directory?.appendingPathComponent("devices.json", isDirectory: false)
         let state = Self.loadState(from: directory)
         if let state, (state.seedVersion ?? 0) >= Self.seedVersion {
@@ -37,6 +37,7 @@ public final class DeviceStore {
         if devices.contains(where: { $0.id == selectedID }) == false {
             selectedID = devices.first?.id ?? ""
         }
+        save()
     }
 
     public var selected: DeviceDescriptor? {
@@ -100,6 +101,18 @@ public final class DeviceStore {
         return result
     }
 
+    /// The signed Mac app currently has no App Group in its provisioning
+    /// profile, so the group container is unavailable. Fall back to the app's
+    /// own Application Support directory rather than losing saved devices.
+    nonisolated public static func fallbackDirectory() -> URL? {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        let directory = base?.appendingPathComponent("TelemetryDashboard", isDirectory: true)
+        if let directory {
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        return directory
+    }
+
     nonisolated private static func hostLabel(_ value: String) -> String? {
         value.lowercased().split(separator: ".").first.map(String.init)
     }
@@ -120,7 +133,7 @@ public final class DeviceStore {
     }
 
     nonisolated public static func loadSharedDevices() -> [DeviceDescriptor] {
-        guard let state = loadState(from: AppIdentity.directory()) else { return seed }
+        guard let state = loadState(from: fallbackDirectory()) else { return seed }
         return normalized(state.devices)
     }
 
