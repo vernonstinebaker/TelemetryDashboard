@@ -2,23 +2,18 @@ import Foundation
 import Observation
 import TelemetryDashboardKit
 
-/// The dashboard is a view only: it never samples. Data arrives from a local
-/// agent (Bonjour-discovered) or from a manually configured remote endpoint.
+/// The dashboard is a view only: it fetches every configured/discovered agent
+/// concurrently and keeps one card of state per device.
 @MainActor
 @Observable
 public final class DashboardModel {
-    public private(set) var sample = TelemetrySample()
-    public private(set) var status: LinkStatus = .waiting
-    public private(set) var reason: String? = "Waiting for an agent"
-    public private(set) var isRefreshing = false
-    public private(set) var cpuHistory: [Double] = []
+    public private(set) var readings: [String: DeviceReading] = [:]
     public let store: DeviceStore
 
     private let fetcher: any SparkFetching
     private let discoverer: any DeviceDiscovering
     private let snapshotStore: WidgetSnapshotStore
     private let now: () -> Date
-    private var receivedAt: Date?
     private var refreshTask: Task<Void, Never>?
 
     public init(
@@ -37,10 +32,29 @@ public final class DashboardModel {
         self.now = now
     }
 
+    public var orderedReadings: [DeviceReading] {
+        store.devices.map { device in
+            readings[device.id] ?? DeviceReading(device: device)
+        }
+    }
+
+    public var selectedReading: DeviceReading {
+        let device = store.selected ?? .localAgent
+        return readings[device.id] ?? DeviceReading(device: device)
+    }
+
+    public var sample: TelemetrySample { selectedReading.sample }
+    public var status: LinkStatus { selectedReading.status }
+    public var reason: String? { selectedReading.reason }
+    public var cpuHistory: [Double] { selectedReading.cpuHistory }
+
     public func start() {
         discoverer.start { [weak self] devices in
             guard let self else { return }
             self.store.merge(discovered: devices)
+            for device in devices where self.readings[device.id] == nil {
+                self.readings[device.id] = DeviceReading(device: device)
+            }
         }
         refreshTask?.cancel()
         refreshTask = Task { [weak self] in
@@ -58,52 +72,79 @@ public final class DashboardModel {
         discoverer.stop()
     }
 
-    @discardableResult
-    public func refresh() async -> TelemetrySample {
-        guard isRefreshing == false else { return sample }
-        isRefreshing = true
-        defer { isRefreshing = false }
+    public func refresh() async {
+        let devices = Array(store.devices.prefix(8))
+        var outcomes: [DeviceFetchOutcome] = []
 
-        let selected = store.selected
-        var didReceive = false
-        if selected?.source == .localMac {
-            reason = "Run telemetry-agent or add an agent in Settings"
-            status = .waiting
-            writeSnapshot()
-            return sample
-        }
-        if let url = selected?.statURL {
-            do {
-                sample = try await fetcher.fetch(from: url)
-                reason = nil
-                didReceive = true
-            } catch {
-                reason = "Agent unreachable"
+        await withTaskGroup(of: DeviceFetchOutcome.self) { group in
+            for device in devices {
+                guard device.source != .localMac, let url = device.statURL else {
+                    outcomes.append(DeviceFetchOutcome(deviceID: device.id, sample: nil, failed: false))
+                    continue
+                }
+                let fetcher = self.fetcher
+                group.addTask {
+                    do {
+                        return DeviceFetchOutcome(
+                            deviceID: device.id,
+                            sample: try await fetcher.fetch(from: url),
+                            failed: false
+                        )
+                    } catch {
+                        return DeviceFetchOutcome(deviceID: device.id, sample: nil, failed: true)
+                    }
+                }
             }
-        } else {
-            reason = "No agent selected"
-        }
-        if didReceive {
-            receivedAt = now()
-            if let cpu = sample.cpu {
-                cpuHistory.append(Double(cpu))
-                if cpuHistory.count > 32 { cpuHistory.removeFirst(cpuHistory.count - 32) }
+            for await outcome in group {
+                outcomes.append(outcome)
             }
         }
-        status = Freshness.status(ageMilliseconds: Freshness.ageMilliseconds(from: receivedAt, now: now()))
+
+        let timestamp = now()
+        for device in devices {
+            let outcome = outcomes.first { $0.deviceID == device.id }
+            var reading = readings[device.id] ?? DeviceReading(device: device)
+            if device.source == .localMac {
+                reading.status = .waiting
+                reading.reason = "Built-in placeholder"
+            } else if let sample = outcome?.sample {
+                let previous = reading.cpuHistory
+                reading.sample = sample
+                reading.status = .online
+                reading.reason = nil
+                reading.receivedAt = timestamp
+                if let cpu = sample.cpu {
+                    var history = previous
+                    history.append(Double(cpu))
+                    if history.count > 32 { history.removeFirst(history.count - 32) }
+                    reading.cpuHistory = history
+                }
+            } else if outcome?.failed == true {
+                reading.status = Freshness.status(
+                    ageMilliseconds: Freshness.ageMilliseconds(from: reading.receivedAt, now: timestamp)
+                )
+                reading.reason = "Agent unreachable"
+            }
+            readings[device.id] = reading
+        }
         writeSnapshot()
-        return sample
     }
 
     public func writeSnapshot() {
-        let device = store.selected ?? .localMac
+        let reading = selectedReading
         let snapshot = WidgetSnapshot(
             writtenAt: now(),
-            deviceID: device.id,
-            deviceName: device.name,
-            sample: sample,
-            status: status
+            deviceID: reading.device.id,
+            deviceName: reading.device.name,
+            sample: reading.sample,
+            status: reading.status
         )
         try? snapshotStore.save(snapshot)
     }
+}
+
+private struct DeviceFetchOutcome: Sendable {
+    let deviceID: String
+    let sample: TelemetrySample?
+    let failed: Bool
 }

@@ -237,5 +237,13 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
   item pattern so the window and menu-bar item are reliable outside Xcode.
 - Configured signing like the sibling apps (`DEVELOPMENT_TEAM=""`,
   Automatic, `-allowProvisioningUpdates`); the local Debug Mac build is now
-  properly signed and builds successfully. UI capture was blocked because the
-  Mac was locked; rerun the screenshot after the human unlocks it.
+  properly signed and builds successfully.
+- Reworked the dashboard into a per-device card grid (one card per agent,
+  each mirroring the physical panel) with a 90° arc gap at the bottom, softer
+  green accents, adaptive dark surfaces and a darker settings sheet.
+- The agent now reports GPU utilisation (IOAccelerator), SoC/PMU temperature
+  (AppleVendor HID sensors) and per-core CPU (`host_processor_info`). Package
+  power remains `--` because it needs a privileged SMC helper; this is
+  documented rather than guessed.
+- Hit the macOS lock screen during capture, so the final visual comparison is
+  still unverified; rerun the screenshot after the human unlocks the Mac.

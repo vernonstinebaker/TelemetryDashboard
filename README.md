@@ -5,9 +5,11 @@ a lightweight Swift `telemetry-agent` samples the Mac's CPU/memory and serves
 `GET /stat?v=2`; the dashboard discovers or is pointed at agents and renders the
 frozen 480×480 panel, WidgetKit widgets and App Intents.
 
-macOS has no public system-wide API for GPU utilisation, SoC temperature or SoC
-power draw, so those gauges render `--` for local data. Nothing is guessed or
-fetched through a private API. Remote Spark hosts supply those fields normally.
+The agent reads GPU utilisation from IOAccelerator, SoC/PMU temperature from
+the AppleVendor HID sensors, and per-core CPU from `host_processor_info`.
+Package power needs a privileged SMC helper (what Stats/iStat install), so the
+local power gauge stays `--` unless that helper exists; nothing is guessed.
+Remote Spark hosts supply their own power and GPU-clock fields normally.
 
 ## Discovery
 

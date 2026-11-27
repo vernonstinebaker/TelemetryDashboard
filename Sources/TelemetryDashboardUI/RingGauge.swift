@@ -51,12 +51,12 @@ public struct RingGauge: View {
             Circle()
                 .trim(from: 0.125, to: 0.875)
                 .stroke(TelemetryPalette.track, style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
-                .rotationEffect(.degrees(180))
+                .rotationEffect(.degrees(90))
 
             Circle()
                 .trim(from: 0.125, to: 0.125 + 0.75 * fraction)
                 .stroke(gradient, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(180))
+                .rotationEffect(.degrees(90))
                 .shadow(color: accent.opacity(stale ? 0 : 0.45), radius: 8)
                 .animation(.spring(duration: 0.4), value: fraction)
 

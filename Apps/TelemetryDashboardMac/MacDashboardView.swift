@@ -6,7 +6,7 @@ struct MacDashboardView: View {
     @Environment(DashboardModel.self) private var model
     @State private var showingSettings = false
 
-    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+    private let columns = [GridItem(.adaptive(minimum: 300), spacing: 14)]
 
     var body: some View {
         NavigationSplitView {
@@ -38,7 +38,7 @@ struct MacDashboardView: View {
                             .buttonStyle(.plain)
                         }
                     } header: {
-                        Text("SOURCES")
+                        Text("DEVICES")
                             .font(.system(size: 10, weight: .bold, design: .rounded))
                             .tracking(0.8)
                     }
@@ -60,70 +60,35 @@ struct MacDashboardView: View {
                 .foregroundStyle(TelemetryPalette.muted)
                 .padding(14)
             }
-            .frame(minWidth: 200)
+            .frame(minWidth: 210)
         } detail: {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Dashboard")
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
-                        Text(freshnessDetail)
+                            .font(.system(size: 26, weight: .bold, design: .rounded))
+                        Text("\(model.orderedReadings.count) devices · refreshed every second")
                             .font(.system(size: 12, weight: .medium, design: .rounded))
                             .foregroundStyle(TelemetryPalette.muted)
                     }
 
-                    DevicePanelCard(
-                        title: model.store.selected?.name ?? "No source",
-                        status: model.status.rawValue,
-                        statusTone: statusTone,
-                        sample: model.sample,
-                        stale: model.status != .online
-                    )
-
-                    LazyVGrid(columns: columns, spacing: 12) {
-                        MetricCard(
-                            title: "CPU", value: PanelFormatting.percent(model.sample.cpu),
-                            unit: "%", fraction: Double(model.sample.cpu ?? 0) / 100,
-                            accent: TelemetryPalette.green, systemImage: "cpu"
-                        )
-                        MetricCard(
-                            title: "GPU", value: PanelFormatting.percent(model.sample.gpu),
-                            unit: "%", fraction: Double(model.sample.gpu ?? 0) / 100,
-                            accent: TelemetryPalette.teal, systemImage: "square.stack.3d.up"
-                        )
-                        MetricCard(
-                            title: "Memory", value: PanelFormatting.decimalGB(megabytes: model.sample.memUsedMB),
-                            fraction: memoryFraction, accent: TelemetryPalette.amber,
-                            systemImage: "memorychip"
-                        )
-                        MetricCard(
-                            title: "Temperature", value: PanelFormatting.temperature(celsius: model.sample.temperatureC),
-                            fraction: temperatureFraction, accent: TelemetryPalette.green,
-                            systemImage: "thermometer.medium"
-                        )
-                        MetricCard(
-                            title: "Power draw", value: PanelFormatting.power(deciWatts: model.sample.powerDeciwatts),
-                            fraction: 0, accent: TelemetryPalette.teal, systemImage: "bolt.fill"
-                        )
-                        MetricCard(
-                            title: "GPU clock", value: model.sample.gpuMHz.map(String.init) ?? "--",
-                            unit: "MHz", fraction: 0, accent: TelemetryPalette.amber,
-                            systemImage: "waveform.path.ecg"
-                        )
-                        HistoryCard(
-                            title: "CPU history", values: model.cpuHistory,
-                            caption: "Last \(model.cpuHistory.count) samples · 1 Hz",
-                            accent: TelemetryPalette.green
-                        )
-                        HistoryCard(
-                            title: "Core activity", values: model.sample.cores.map(Double.init),
-                            caption: model.sample.cores.isEmpty ? "No per-core data" : "\(model.sample.cores.count) cores",
-                            accent: TelemetryPalette.teal
-                        )
+                    LazyVGrid(columns: columns, spacing: 14) {
+                        ForEach(model.orderedReadings) { reading in
+                            DeviceCard(
+                                name: reading.device.name,
+                                statusText: reading.statusDetail,
+                                statusTone: tone(for: reading),
+                                sample: reading.sample,
+                                stale: reading.status != .online,
+                                selected: reading.device.id == model.store.selectedID,
+                                action: { model.store.select(id: reading.device.id) }
+                            )
+                            .accessibilityIdentifier("device-\(reading.device.id)")
+                        }
                     }
                 }
-                .padding(18)
-                .frame(minWidth: 580, alignment: .topLeading)
+                .padding(20)
+                .frame(minWidth: 620, alignment: .topLeading)
             }
             .background(TelemetryPalette.background)
             .navigationTitle("Telemetry")
@@ -132,35 +97,21 @@ struct MacDashboardView: View {
             }
             .sheet(isPresented: $showingSettings) {
                 AgentSettingsView()
-                    .frame(minWidth: 440, minHeight: 340)
+                    .frame(minWidth: 460, minHeight: 420)
             }
         }
-        .frame(minWidth: 820, minHeight: 620)
+        .frame(minWidth: 860, minHeight: 620)
+        .preferredColorScheme(.dark)
     }
 
-    private var statusTone: Color {
-        switch model.status {
-        case .online: return model.sample.gpuStuck == true ? TelemetryPalette.amber : TelemetryPalette.green
-        case .stale: return TelemetryPalette.amber
-        case .waiting: return TelemetryPalette.muted
+    private func tone(for reading: DeviceReading) -> Color {
+        switch reading.status {
+        case .online:
+            return reading.sample.gpuStuck == true ? TelemetryPalette.amber : TelemetryPalette.green
+        case .stale:
+            return TelemetryPalette.amber
+        case .waiting:
+            return TelemetryPalette.muted
         }
-    }
-
-    private var freshnessDetail: String {
-        switch model.status {
-        case .online: return "Live telemetry from \(model.store.selected?.name ?? "agent")"
-        case .stale: return "Feed older than 5 seconds"
-        case .waiting: return model.reason ?? "Waiting for an agent"
-        }
-    }
-
-    private var memoryFraction: Double {
-        guard let used = model.sample.memUsedMB, let total = model.sample.memTotalMB, total > 0 else { return 0 }
-        return Double(used) / Double(total)
-    }
-
-    private var temperatureFraction: Double {
-        guard let temp = model.sample.temperatureC else { return 0 }
-        return min(1, max(0, Double(temp) / 100))
     }
 }

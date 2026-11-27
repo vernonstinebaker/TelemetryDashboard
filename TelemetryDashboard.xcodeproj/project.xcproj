@@ -44,6 +44,8 @@
         { "path": "DeviceRing.swift", "target-membership": [ "TelemetryDashboardUI/compile-sources" ] },
         { "path": "DeviceTile.swift", "target-membership": [ "TelemetryDashboardUI/compile-sources" ] },
         { "path": "DevicePanelCard.swift", "target-membership": [ "TelemetryDashboardUI/compile-sources" ] },
+        { "path": "DeviceCard.swift", "target-membership": [ "TelemetryDashboardUI/compile-sources" ] },
+        { "path": "DeviceTileSmall.swift", "target-membership": [ "TelemetryDashboardUI/compile-sources" ] },
       ],
     }, {
       "kind": "group",

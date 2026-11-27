@@ -5,7 +5,7 @@ import TelemetryDashboardKit
 @MainActor
 @Observable
 public final class DeviceStore {
-    public private(set) var devices: [DeviceDescriptor] = [.localAgent, .localMac]
+    public private(set) var devices: [DeviceDescriptor] = [.localAgent, .macBookAir]
     public private(set) var selectedID: String = DeviceDescriptor.localAgent.id
 
     private let fileURL: URL?
@@ -44,7 +44,7 @@ public final class DeviceStore {
 
     public func merge(discovered: [DeviceDescriptor]) {
         let wasOnlyLocal = devices.allSatisfy {
-            $0.id == AppIdentity.localMacID || $0.id == DeviceDescriptor.localAgent.id
+            $0.id == AppIdentity.localMacID || $0.id == DeviceDescriptor.localAgent.id || $0.id == DeviceDescriptor.macBookAir.id
         }
         for device in discovered where devices.contains(where: { $0.id == device.id }) == false {
             devices.append(device)
@@ -72,7 +72,7 @@ public final class DeviceStore {
     }
 
     nonisolated private static func load(from directory: URL?) -> [DeviceDescriptor] {
-        let defaults = [DeviceDescriptor.localAgent, .localMac]
+        let defaults = [DeviceDescriptor.localAgent, .macBookAir]
         guard let directory else { return defaults }
         let url = directory.appendingPathComponent("devices.json", isDirectory: false)
         guard let data = try? Data(contentsOf: url), data.count <= 8_192 else { return defaults }

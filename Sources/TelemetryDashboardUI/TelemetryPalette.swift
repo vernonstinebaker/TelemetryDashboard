@@ -51,7 +51,7 @@ public enum TelemetryPalette {
     public static let green = Color(red: 0x76 / 255, green: 0xB9 / 255, blue: 0x00 / 255)
     public static let amber = Color(red: 0xF0 / 255, green: 0xA0 / 255, blue: 0x30 / 255)
     public static let teal = Color(red: 0.22, green: 0.55, blue: 0.48)
-    public static let deviceAccent = Color(red: 0.80, green: 0.85, blue: 0.55)
+    public static let deviceAccent = Color(red: 0.72, green: 0.88, blue: 0.36)
     public static let deviceTile = Color(red: 0.15, green: 0.24, blue: 0.14)
 
     public static let ink = adaptive(

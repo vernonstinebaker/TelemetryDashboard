@@ -9,7 +9,9 @@ import Darwin
 /// system-wide source for them.
 public final class MacSystemSampler: MacMetricsSampling, @unchecked Sendable {
     private let lock = NSLock()
+    private let sensors = MacSensorReader()
     private var previousTicks: [UInt64]?
+    private var previousCoreTicks: [[UInt64]] = []
 
     public init() {}
 
@@ -19,11 +21,62 @@ public final class MacSystemSampler: MacMetricsSampling, @unchecked Sendable {
         return TelemetrySample(
             version: .v2,
             cpu: cpu,
+            gpu: sensors.gpuUtilization(),
             memUsedMB: memory.used,
             memTotalMB: memory.total,
-            cores: [],
+            temperatureC: sensors.temperatureCelsius(),
+            cores: sampleCoreCPU(),
             host: Host.current().name
         )
+    }
+
+    private func sampleCoreCPU() -> [UInt8] {
+        #if os(macOS)
+        var cpuCount: natural_t = 0
+        var info: processor_info_array_t?
+        var infoCount: mach_msg_type_number_t = 0
+        guard host_processor_info(
+            mach_host_self(),
+            PROCESSOR_CPU_LOAD_INFO,
+            &cpuCount,
+            &info,
+            &infoCount
+        ) == KERN_SUCCESS, let info else { return [] }
+        defer {
+            vm_deallocate(
+                mach_task_self_,
+                vm_address_t(bitPattern: info),
+                vm_size_t(infoCount) * vm_size_t(MemoryLayout<integer_t>.stride)
+            )
+        }
+
+        var current: [[UInt64]] = []
+        current.reserveCapacity(Int(cpuCount))
+        for index in 0..<Int(cpuCount) {
+            let base = index * Int(CPU_STATE_MAX)
+            current.append([
+                UInt64(info[base]),
+                UInt64(info[base + 1]),
+                UInt64(info[base + 2]),
+                UInt64(info[base + 3]),
+            ])
+        }
+
+        lock.lock()
+        defer { lock.unlock() }
+        let previous = previousCoreTicks
+        previousCoreTicks = current
+        guard previous.count == current.count else { return [] }
+
+        return zip(current, previous).prefix(32).compactMap { now, before in
+            let deltas = zip(now, before).map { $0 >= $1 ? $0 - $1 : 0 }
+            let total = deltas.reduce(0, +)
+            let idle = deltas[Int(CPU_STATE_IDLE)]
+            return MacMetrics.cpuPercent(idleDelta: idle, totalDelta: total)
+        }
+        #else
+        return []
+        #endif
     }
 
     private func sampleCPU() -> UInt8? {

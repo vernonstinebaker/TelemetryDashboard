@@ -10,6 +10,16 @@ final class TelemetryDashboardMacApp: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var window: NSWindow?
 
+    static func main() {
+        MainActor.assumeIsolated {
+            let app = NSApplication.shared
+            let delegate = TelemetryDashboardMacApp()
+            app.delegate = delegate
+            app.setActivationPolicy(.regular)
+            app.run()
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(

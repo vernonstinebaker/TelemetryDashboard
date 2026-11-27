@@ -21,9 +21,12 @@ render, never sample and never serve.
 It never writes to a host or board, never provisions Wi-Fi, and handles no
 credentials. Do not add a password field, keychain secret, or upload path.
 
-- **Honest gaps:** macOS has no public system-wide API for GPU utilisation, SoC
-  temperature, or SoC power draw. Those fields render as `--`; never guess,
-  estimate, or scrape private APIs. Document any future source before adding it.
+- **Sensor sources:** GPU utilisation comes from IOAccelerator's
+  `Device Utilization %`, SoC/PMU temperature from the AppleVendor HID sensors,
+  and per-core CPU from `host_processor_info`. Package power requires a
+  privileged SMC helper, so it stays `--`; never guess or invent a value.
+  The HID temperature path is a local-utility implementation; document it
+  before shipping to the App Store.
 - **Wire contract:** Spark's `docs/PROTOCOL.md` defines stat v1/v2, `-` unknowns,
   5 s stale threshold and 3 s USB/Wi-Fi handover. Never invent a metric or
   coerce a missing one to zero.

@@ -33,6 +33,15 @@ public struct DeviceDescriptor: Codable, Sendable, Equatable, Identifiable {
         source: .sparkWiFi
     )
 
+    /// The other Mac on the tailnet/LAN. Bonjour will replace this with the
+    /// discovered service when it is reachable.
+    public static let macBookAir = DeviceDescriptor(
+        id: "configured-a MacBook Air-5280",
+        name: "a MacBook Air",
+        endpoint: URL(string: "http://a MacBook Air:5280"),
+        source: .sparkWiFi
+    )
+
     /// Rejects malformed or hostile discovery data rather than guessing.
     public static func make(
         serviceName: String,
