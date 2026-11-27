@@ -56,6 +56,17 @@ public final class DeviceStore {
         save()
     }
 
+    /// Persist a user-defined card order. Unknown ids are ignored; any device
+    /// not named in `ids` keeps its relative order at the end.
+    public func reorder(_ ids: [String]) {
+        let byID = Dictionary(uniqueKeysWithValues: devices.map { ($0.id, $0) })
+        var ordered = ids.compactMap { byID[$0] }
+        let included = Set(ordered.map(\.id))
+        ordered.append(contentsOf: devices.filter { included.contains($0.id) == false })
+        devices = ordered
+        save()
+    }
+
     public func remove(id: String) {
         devices.removeAll { $0.id == id }
         #if os(macOS)

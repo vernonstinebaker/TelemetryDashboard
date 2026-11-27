@@ -87,6 +87,12 @@ struct MacDashboardView: View {
                             )
                             .accessibilityIdentifier("device-\(reading.device.id)")
                         }
+                        .reorderable()
+                    }
+                    .reorderContainer(for: DeviceReading.self) { difference in
+                        var items = model.orderedReadings
+                        items.applyReorder(difference)
+                        model.store.reorder(items.map(\.id))
                     }
                 }
                 .padding(20)
