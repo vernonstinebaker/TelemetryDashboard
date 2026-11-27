@@ -20,7 +20,7 @@ public struct DeviceCard: View {
         sample: TelemetrySample,
         stale: Bool,
         selected: Bool,
-        powerTitle: String = "DEVICE POWER",
+        powerTitle: String = "POWER",
         action: @escaping () -> Void
     ) {
         self.name = name

@@ -30,7 +30,6 @@ struct RootView: View {
                                 sample: reading.sample,
                                 stale: reading.status != .online,
                                 selected: reading.device.id == model.store.selectedID,
-                                powerTitle: reading.device.source == .localAgent ? "GPU POWER" : "DEVICE POWER",
                                 action: { model.store.select(id: reading.device.id) }
                             )
                         }
