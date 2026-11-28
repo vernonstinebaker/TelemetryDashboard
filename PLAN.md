@@ -12,7 +12,7 @@ first. Do not start work from chat history or treat an unchecked task as done.
 | Last completed task | Cross-device dashboard: per-device cards, adaptive iPad sidebar, persisted drag reorder, Mac window autosave, used/total GB memory, launchd agents on a Mac and a MacBook Air |
 | WIP notes | macOS-only staging project at `/Volumes/EnvoyUltra/Programming/Swift/TelemetryDashboard`. Spark's Rust work is in flight; its authoritative `PLAN.md` is deliberately untouched. `docs/SPARK_PLAN_PHASE_DRAFT.md` contains the exact text to append to Spark once Phase 6.4/6.5/7 is green and tested. |
 | Files currently dirty | None; `main` is clean and pushed. |
-| Last verification | `swift test` green (47 tests); signed iOS device build and Mac build succeed; iPhone, iPad Pro, and iPad mini verified with screenshots; Mac app installed at `~/Applications/Telemetry.app`; local agent runs under launchd. |
+| Last verification | `swift test` green (47 tests); signed Release Mac/iOS builds succeed; iPhone Release verified with screenshot and true `PSTR` power; Mac app installed at `~/Applications/Telemetry.app`; both Mac agents run release binaries under launchd. iPad Release installs succeeded; launch pending unlock. |
 | Blockers | Spark-side DNS-SD is still staged only. Physical HIL for the reference board remains with the Spark project. |
 
 **Status values:** `not_started` · `in_progress` · `blocked` · `phase_complete` · `done`.
