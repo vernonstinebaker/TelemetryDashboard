@@ -278,3 +278,15 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
 - Correction: SMC reads work unprivileged once the struct uses native-endian
   fields. `PSTR` gives true total system power on both the M4 Pro mini and M2
   Air (Air: ~0.5 W idle, ~10.5 W under load); IOReport is fallback only.
+
+### 2026-11-28 — Release builds
+
+- Built `telemetry-agent` in release mode and deployed it to both Macs
+  (`~/bin/telemetry-agent`, launchd `com.plus.agility.telemetry-agent`).
+- Replaced the Debug Mac app with a signed Release build at
+  `~/Applications/Telemetry.app` and installed signed Release iOS builds on
+  iPhone, iPad Pro, and iPad mini.
+- Devices were locked at launch time, so the Release installs succeeded but the
+  iOS launch/screenshot pass remains pending until they are unlocked.
+- Source remains clean and pushed; binaries are deployment artifacts and are
+  not committed.
