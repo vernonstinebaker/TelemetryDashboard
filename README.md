@@ -78,8 +78,8 @@ completed phase.
 | Mac mini (a Mac) | Signed Release app at `~/Applications/Telemetry.app`; release agent under launchd |
 | MacBook Air (a MacBook Air) | Release agent under launchd |
 | iPhone | Signed Release build installed, launched, and verified |
-| iPad Pro | Signed Release build installed; launch pending unlock |
-| iPad mini | Signed Release build installed; launch pending unlock |
+| iPad Pro | Signed Release build installed, launched, and verified |
+| iPad mini | Signed Release build installed, launched, and verified |
 | Spark (spark-f276) | Rust agent on 8787; shown as a source card |
 
 Total Mac power is read unprivileged from AppleSMC `PSTR`/`PDTR`; the values shown

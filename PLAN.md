@@ -12,7 +12,7 @@ first. Do not start work from chat history or treat an unchecked task as done.
 | Last completed task | Cross-device dashboard: per-device cards, adaptive iPad sidebar, persisted drag reorder, Mac window autosave, used/total GB memory, launchd agents on a Mac and a MacBook Air |
 | WIP notes | macOS-only staging project at `/Volumes/EnvoyUltra/Programming/Swift/TelemetryDashboard`. Spark's Rust work is in flight; its authoritative `PLAN.md` is deliberately untouched. `docs/SPARK_PLAN_PHASE_DRAFT.md` contains the exact text to append to Spark once Phase 6.4/6.5/7 is green and tested. |
 | Files currently dirty | None; `main` is clean and pushed. |
-| Last verification | `swift test` green (47 tests); signed Release Mac/iOS builds succeed; iPhone Release verified with screenshot and true `PSTR` power; Mac app installed at `~/Applications/Telemetry.app`; both Mac agents run release binaries under launchd. iPad Release installs succeeded; launch pending unlock. |
+| Last verification | `swift test` green (47 tests); signed Release Mac/iOS builds succeed; iPhone, iPad Pro, and iPad mini Release builds installed, launched, and verified with screenshots; Mac app installed at `~/Applications/Telemetry.app`; both Mac agents run release binaries under launchd. |
 | Blockers | Spark-side DNS-SD is still staged only. Physical HIL for the reference board remains with the Spark project. |
 
 **Status values:** `not_started` · `in_progress` · `blocked` · `phase_complete` · `done`.
@@ -286,7 +286,7 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
 - Replaced the Debug Mac app with a signed Release build at
   `~/Applications/Telemetry.app` and installed signed Release iOS builds on
   iPhone, iPad Pro, and iPad mini.
-- Devices were locked at launch time, so the Release installs succeeded but the
-  iOS launch/screenshot pass remains pending until they are unlocked.
+- iPhone, iPad Pro, and iPad mini Release builds installed, launched, and
+  verified with screenshots after unlocking.
 - Source remains clean and pushed; binaries are deployment artifacts and are
   not committed.
