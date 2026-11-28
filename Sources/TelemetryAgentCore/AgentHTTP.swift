@@ -104,7 +104,7 @@ public enum AgentHTTP {
                 cpu: sample.cpu,
                 gpu: sample.gpu,
                 instance: instanceID,
-                note: "GPU power via IOReport; total system power needs a privileged SMC helper"
+                note: "total system power via AppleSMC PSTR/PDTR; GPU, temperature and per-core CPU are live"
             )
             guard let data = try? JSONEncoder().encode(health),
                   let text = String(data: data, encoding: .utf8) else {

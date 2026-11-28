@@ -6,12 +6,11 @@ a lightweight Swift `telemetry-agent` samples the Mac's CPU/memory and serves
 frozen 480×480 panel, WidgetKit widgets and App Intents.
 
 The agent reads GPU utilisation from IOAccelerator, SoC/PMU temperature from
-the AppleVendor HID sensors, and per-core CPU from `host_processor_info`. Mac
-power is a best-effort IOReport rail: the Mac mini can expose package-like
-values, while the MacBook Air often exposes only the GPU rail, so low or zero
-readings are shown as `--` rather than a false `0.0 W`. True total wall power
-needs a privileged SMC helper (what Stats/iStat install). Remote Spark hosts
-supply their own total power and GPU-clock fields normally.
+the AppleVendor HID sensors, per-core CPU from `host_processor_info`, and total
+system power from the AppleSMC `PSTR` key (`PDTR` DC-in fallback). SMC access
+works unprivileged for this unsandboxed agent; IOReport component energy is only
+a fallback. Remote Spark hosts supply their own total power and GPU-clock
+fields normally.
 
 ## Discovery
 

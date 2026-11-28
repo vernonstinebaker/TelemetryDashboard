@@ -8,12 +8,12 @@ first. Do not start work from chat history or treat an unchecked task as done.
 | Field | Value |
 |---|---|
 | Status | `in_progress` |
-| Active phase | Phase 4 — optional privileged power helper and release docs |
+| Active phase | Phase 4 — release docs and remaining verification |
 | Last completed task | Cross-device dashboard: per-device cards, adaptive iPad sidebar, persisted drag reorder, Mac window autosave, used/total GB memory, launchd agents on a Mac and a MacBook Air |
 | WIP notes | macOS-only staging project at `/Volumes/EnvoyUltra/Programming/Swift/TelemetryDashboard`. Spark's Rust work is in flight; its authoritative `PLAN.md` is deliberately untouched. `docs/SPARK_PLAN_PHASE_DRAFT.md` contains the exact text to append to Spark once Phase 6.4/6.5/7 is green and tested. |
 | Files currently dirty | None; `main` is clean and pushed. |
 | Last verification | `swift test` green (47 tests); signed iOS device build and Mac build succeed; iPhone, iPad Pro, and iPad mini verified with screenshots; Mac app installed at `~/Applications/Telemetry.app`; local agent runs under launchd. |
-| Blockers | True total Mac power needs a privileged SMC helper (IOReport only exposes live GPU/CPU rails, and the MacBook Air exposes no live CPU energy). Spark-side DNS-SD is still staged only. |
+| Blockers | Spark-side DNS-SD is still staged only. Physical HIL for the reference board remains with the Spark project. |
 
 **Status values:** `not_started` · `in_progress` · `blocked` · `phase_complete` · `done`.
 
@@ -30,8 +30,8 @@ and cannot claim pixel identity.
 
 Telemetry has two sources. A standalone Swift `telemetry-agent` samples the
 Mac's CPU and memory via public Darwin APIs and serves the frozen stat v2 wire
-format; GPU utilisation and temperature are live, while power is a
-best-effort IOReport rail (not total wall power). The dashboard is view-only. Remote sources are Spark hosts
+format; GPU utilisation and temperature are live, and total system power comes
+from AppleSMC `PSTR` (IOReport fallback). The dashboard is view-only. Remote sources are Spark hosts
 discovered on a trusted LAN, or configured explicitly for Tailscale/WAN, and
 read from `GET /stat?v=2`. APIs are unauthenticated and read-only, so discovery
 is opt-in and LAN-only. No Wi-Fi credentials, provisioning, OTA, touch, or board
@@ -275,4 +275,6 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
   over Bonjour again. This Mac persists devices in its sandbox Application
   Support because the current provisioning profile lacks the App Group.
 - Spark is seeded (`spark-f276:8787`) and supplies true total power.
-- Remaining gap: true total Mac power requires a privileged SMC helper.
+- Correction: SMC reads work unprivileged once the struct uses native-endian
+  fields. `PSTR` gives true total system power on both the M4 Pro mini and M2
+  Air (Air: ~0.5 W idle, ~10.5 W under load); IOReport is fallback only.

@@ -23,10 +23,10 @@ credentials. Do not add a password field, keychain secret, or upload path.
 
 - **Sensor sources:** GPU utilisation comes from IOAccelerator's
   `Device Utilization %`, SoC/PMU temperature from the AppleVendor HID sensors,
-  and per-core CPU from `host_processor_info`. Package power requires a
-  privileged SMC helper, so it stays `--`; never guess or invent a value.
-  The HID temperature path is a local-utility implementation; document it
-  before shipping to the App Store.
+  per-core CPU from `host_processor_info`, and total system power from
+  AppleSMC `PSTR` (`PDTR`/IOReport fallback). SMC reads work unprivileged for
+  the unsandboxed agent; never guess or invent a value. The HID temperature
+  path is a local-utility implementation; document it before App Store shipping.
 - **Wire contract:** Spark's `docs/PROTOCOL.md` defines stat v1/v2, `-` unknowns,
   5 s stale threshold and 3 s USB/Wi-Fi handover. Never invent a metric or
   coerce a missing one to zero.

@@ -21,6 +21,7 @@ final class MacSensorReader: @unchecked Sendable {
     private let copyEvent: CopyEventFn?
     private let getFloat: GetFloatFn?
     private let powerReader = IOReportPowerReader()
+    private let smcPower = SMCPowerReader()
 
     init() {
         let handle = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW)
@@ -36,7 +37,9 @@ final class MacSensorReader: @unchecked Sendable {
     }
 
     func packagePowerWatts() -> Double? {
-        powerReader?.watts()
+        // PSTR/PDTR are true system/DC-in power and work unprivileged for this
+        // unsandboxed agent. IOReport is only a component-energy fallback.
+        smcPower?.watts() ?? powerReader?.watts()
     }
 
     func gpuUtilization() -> UInt8? {
