@@ -15,14 +15,11 @@ fields normally.
 ## Discovery
 
 On one trusted LAN, the agent publishes `_sparkesp32._tcp` over Bonjour and the
-apps attach automatically. Bonjour does **not** cross routers or Tailscale, so
-for wide-area use add the agent in Settings by its Tailscale MagicDNS name or
+apps attach automatically. Bonjour does **not** cross routers or overlay VPN networks, so
+for wide-area use add the agent in Settings by a reachable hostname or
 routable IP. There is no cloud relay or directory service.
 
-Seeded sources are the local Mac agent (`127.0.0.1:5280`), the Rust Spark host
-(`spark-f276:8787`), and a MacBook Air. Both Mac agents are installed as launchd
-LaunchAgents; a MacBook Air is also discovered over Bonjour. Deleted devices
-stay deleted (saved state is authoritative after the seed migration). On a Mac
+On first launch the app can seed a local loopback agent. Deleted devices stay deleted (saved state is authoritative after the seed migration). On a Mac
 whose provisioning profile lacks the App Group, device order and settings fall
 back to the app's sandbox Application Support directory.
 
@@ -32,7 +29,7 @@ back to the app's sandbox Application Support directory.
 swift build -c release
 .build/release/telemetry-agent --port 5280 --bind 127.0.0.1
 # on a trusted LAN only:
-.build/release/telemetry-agent --port 5280 --bind 192.168.1.20 --advertise
+.build/release/telemetry-agent --port 5280 --bind 0.0.0.0 --advertise
 ```
 
 Example service definitions are in `packaging/` (launchd plist and systemd
@@ -53,10 +50,6 @@ The Kit, shared panel, both apps, App Intents and widgets are implemented; see
 `PLAN.md` for the authoritative state. This repository does **not** contain
 Rust code and does not modify the Spark checkout or the HealthData app.
 
-## Remote
-
-Hosted privately on Gitea at `http://orangepi:3000/vds/TelemetryDashboard`,
-clone URL `git@orangepi:vds/TelemetryDashboard.git`. An OpenCode automation
 pushes `main` to `origin` every two hours; the agent also pushes after each
 completed phase.
 
@@ -71,19 +64,9 @@ completed phase.
 - `docs/SPARK_PLAN_PHASE_DRAFT.md` — staged Rust-side DNS-SD phase, to be
   appended to Spark's `PLAN.md` only after its current work is green.
 
-## Deployment (2026-11-28)
+## Deployment notes
 
-| Platform | State |
-|---|---|
-| Mac mini (a Mac) | Signed Release app at `~/Applications/Telemetry.app`; release agent under launchd |
-| MacBook Air (a MacBook Air) | Release agent under launchd |
-| iPhone | Signed Release build installed, launched, and verified |
-| iPad Pro | Signed Release build installed, launched, and verified |
-| iPad mini | Signed Release build installed, launched, and verified |
-| Spark (spark-f276) | Rust agent on 8787; shown as a source card |
-
-Total Mac power is read unprivileged from AppleSMC `PSTR`/`PDTR`; the values shown
-in the app are true system power, not IOReport estimates.
+Signed Release builds have been verified on macOS, iPhone, and iPad. Mac agents can be installed as LaunchAgents. Remote Spark-compatible hosts can appear as source cards when their HTTP agent is reachable.
 
 ## Build and test
 
@@ -98,7 +81,7 @@ xcodebuild -project TelemetryDashboard.xcodeproj -scheme TelemetryDashboardMac \
   -allowProvisioningUpdates build
 ```
 
-Signing follows the sibling apps (`DEVELOPMENT_TEAM=""`, Automatic,
+Signing follows the sibling apps (set your DEVELOPMENT_TEAM, Automatic,
 `-allowProvisioningUpdates`). The Mac app uses an AppKit status-item delegate,
 as HealthData does, for a reliable window.
 
@@ -113,3 +96,7 @@ discovery must be opt-in on the host and limited to a trusted LAN.
 v1 has 9 tokens, v2 has 11. `-` means unknown and renders as `--`; missing
 values are never coerced to zero. A sample younger than 5 s is ONLINE. See
 Spark's `docs/PROTOCOL.md` for the authoritative grammar.
+
+## License and support
+
+This project is licensed under the MIT License (see LICENSE). The software is provided "as is", without warranty of any kind, including merchantability or fitness for a particular purpose. There is no guarantee of ongoing development, maintenance, or support.

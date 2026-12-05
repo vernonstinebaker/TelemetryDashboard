@@ -15,7 +15,7 @@ mark it `not_started`, and add one progress-log entry when it is applied.
 **Goal:** let an iOS/iPadOS/macOS client find a Spark host on a trusted LAN,
 without turning the unauthenticated read-only API into an Internet-exposed
 service. The Apple app itself lives in a separate repository on macOS at
-`/Volumes/EnvoyUltra/Programming/Swift/TelemetryDashboard`; this phase covers only
+`~/Programming/Swift/TelemetryDashboard`; this phase covers only
 the Rust host changes and contract needed by it.
 
 - [ ] **9.1 Advertisement policy.** Add an explicit opt-in to advertise DNS-SD

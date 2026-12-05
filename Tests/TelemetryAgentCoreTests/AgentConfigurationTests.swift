@@ -12,10 +12,10 @@ import Testing
 
     @Test func explicitLanBindEnablesAdvertisement() throws {
         let config = try AgentConfiguration.parse([
-            "--port", "9123", "--bind", "192.168.1.20", "--advertise", "--name", "Mac mini"
+            "--port", "9123", "--bind", "192.0.2.20", "--advertise", "--name", "Mac mini"
         ])
         #expect(config.port == 9_123)
-        #expect(config.bindAddress == "192.168.1.20")
+        #expect(config.bindAddress == "192.0.2.20")
         #expect(config.advertise == true)
         #expect(config.name == "Mac mini")
     }

@@ -9,10 +9,10 @@ first. Do not start work from chat history or treat an unchecked task as done.
 |---|---|
 | Status | `in_progress` |
 | Active phase | Phase 4 — release docs and remaining verification |
-| Last completed task | Cross-device dashboard: per-device cards, adaptive iPad sidebar, persisted drag reorder, Mac window autosave, used/total GB memory, launchd agents on a Mac and a MacBook Air |
-| WIP notes | macOS-only staging project at `/Volumes/EnvoyUltra/Programming/Swift/TelemetryDashboard`. Spark's Rust work is in flight; its authoritative `PLAN.md` is deliberately untouched. `docs/SPARK_PLAN_PHASE_DRAFT.md` contains the exact text to append to Spark once Phase 6.4/6.5/7 is green and tested. |
-| Files currently dirty | None; `main` is clean and pushed. |
-| Last verification | `swift test` green (47 tests); signed Release Mac/iOS builds succeed; iPhone, iPad Pro, and iPad mini Release builds installed, launched, and verified with screenshots; Mac app installed at `~/Applications/Telemetry.app`; both Mac agents run release binaries under launchd. |
+| Last completed task | Cross-device dashboard: per-device cards, adaptive iPad sidebar, persisted drag reorder, Mac window autosave, used/total GB memory, launchd agents on example-mac and example-air; signed Release Telemetry.app installed and configured on example-air |
+| WIP notes | macOS-only staging project at `~/Programming/Swift/TelemetryDashboard`. Spark's Rust work is in flight; its authoritative `PLAN.md` is deliberately untouched. `docs/SPARK_PLAN_PHASE_DRAFT.md` contains the exact text to append to Spark once Phase 6.4/6.5/7 is green and tested. |
+| Files currently dirty | `README.md` and `PLAN.md` record this deployment; no source changes. `main` otherwise clean. |
+| Last verification | `swift test` green (47 tests); signed Release Mac/iOS builds succeed; iPhone, iPad Pro, and iPad mini Release builds installed, launched, and verified with screenshots; Mac app installed at `~/Applications/Telemetry.app`; both Mac agents run release binaries under launchd. example-air (2026-12-04): signed Release app installed — `codesign --verify --deep --strict` passes, executable md5 identical to example-mac's; `devices.json` mirrors example-mac (loopback agent, `example-mac.local:5280`, `example-spark.local:8787`; `.local` names because Tailscale is stopped on the Air) and persists across relaunch; live sockets show the app polling all three endpoints; agent binary md5 matches the release build and power measured 4.0 W idle → 10.2 W under brief CPU load → 4.0 W, so the low idle reading is genuine. Visual UI on the Air is **unverified**: `screencapture` over SSH is denied by Screen Recording permission. |
 | Blockers | Spark-side DNS-SD is still staged only. Physical HIL for the reference board remains with the Spark project. |
 
 **Status values:** `not_started` · `in_progress` · `blocked` · `phase_complete` · `done`.
@@ -217,8 +217,8 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
   WidgetKit timeline provider/view for both platforms.
 - Both `xcodebuild` target builds succeed with signing disabled. Simulator UI,
   real Bonjour HIL and device App Group behaviour remain unverified.
-- Created the private Gitea repository `vds/TelemetryDashboard` on
-  `orangepi:3000` with `tea`, added `origin`, and pushed the first commit.
+- Created the private Gitea repository `yourname/TelemetryDashboard` on
+  `git.example:3000` with `tea`, added `origin`, and pushed the first commit.
   Registered a two-hourly OpenCode automation that pushes `main` to `origin`.
 
 ### 2026-11-26 — Standalone agent and visual polish
@@ -252,9 +252,9 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
   actions, and deduplicated devices by host label (configured carrier wins over
   Bonjour). Device deletions now persist: saved state is authoritative after a
   one-time seed migration.
-- Seeded the Rust Spark agent (`spark-f276:8787`) so its full stat line,
+- Seeded the Rust Spark agent (`example-spark:8787`) so its full stat line,
   including GPU clock and power draw, appears as a card.
-- Deployed `telemetry-agent` to a MacBook Air as a launchd LaunchAgent; it
+- Deployed `telemetry-agent` to example-air as a launchd LaunchAgent; it
   serves on `0.0.0.0:5280`, advertises `_sparkesp32._tcp`, and is discovered by
   the dashboard. Verified with curl and `dns-sd`.
 - Corrected the local agent's source label to `local` rather than `via Wi-Fi`.
@@ -271,10 +271,10 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
 - Mac window size/position persist through `NSWindow` frame autosave.
 - Memory sub-labels render as `used/total GB`; zero-effective power is shown as
   `--` instead of a false `0.0 W`.
-- Both Mac agents run under launchd. a MacBook Air was redeployed and advertises
+- Both Mac agents run under launchd. example-air was redeployed and advertises
   over Bonjour again. This Mac persists devices in its sandbox Application
   Support because the current provisioning profile lacks the App Group.
-- Spark is seeded (`spark-f276:8787`) and supplies true total power.
+- Spark is seeded (`example-spark:8787`) and supplies true total power.
 - Correction: SMC reads work unprivileged once the struct uses native-endian
   fields. `PSTR` gives true total system power on both the M4 Pro mini and M2
   Air (Air: ~0.5 W idle, ~10.5 W under load); IOReport is fallback only.
@@ -290,3 +290,27 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
   verified with screenshots after unlocking.
 - Source remains clean and pushed; binaries are deployment artifacts and are
   not committed.
+
+### 2026-12-04 — Release app and current agent on example-air
+
+- Installed the signed Release `Telemetry.app` at `~/Applications` on
+  example-air. The first `scp -r` copy dereferenced the framework symlinks
+  ("bundle format is ambiguous"), so the bundle was re-copied with
+  `rsync -a --delete`; `codesign --verify --deep --strict` then passes and the
+  executable md5 matches example-mac's build.
+- Wrote a mirrored `devices.json` on the Air (seeded state had dropped the
+  `example-air` entry as this machine itself and kept only loopback plus a
+  bare `example-spark` name that does not resolve there): loopback agent,
+  `example-mac.local:5280`, `example-spark.local:8787`, local agent selected — same
+  three sources as example-mac, with `.local` names because Tailscale is stopped
+  on the Air. The config persists across an app relaunch.
+- Redeployed the release `telemetry-agent` (md5 `c0ae0bec…`, byte-identical to
+  example-mac's build) and kickstarted
+  `com.plus.agility.telemetry-agent`; `/stat?v=2` responds.
+- Verified the Air app fetches all three endpoints by observing live and
+  TIME_WAIT sockets: loopback `127.0.0.1:5280` at ~1/s, `192.0.2.6:5280`
+  (example-mac), and `192.0.2.87:8787` (spark).
+- Power check on the Air: ~4.0 W idle, 10.2 W under a brief CPU load, back to
+  ~4.0 W — the low idle draw is genuine sensor behaviour, not a stale agent.
+- Visual UI verification on the Air remains unverified: `screencapture` over
+  SSH is denied by Screen Recording permission.

@@ -19,8 +19,8 @@ public struct AgentSettingsView: View {
             VStack(alignment: .leading, spacing: 18) {
                 section("ADD A REMOTE AGENT") {
                     VStack(spacing: 10) {
-                        field("Name", text: $name, prompt: "a MacBook Air")
-                        field("Host or Tailscale name", text: $host, prompt: "a MacBook Air")
+                        field("Name", text: $name, prompt: "example-air")
+                        field("Host or Tailscale name", text: $host, prompt: "example-air")
                         field("Port", text: $port, prompt: "5280")
                         Button {
                             guard let value = Int(port),
