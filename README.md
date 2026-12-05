@@ -50,9 +50,6 @@ The Kit, shared panel, both apps, App Intents and widgets are implemented; see
 `PLAN.md` for the authoritative state. This repository does **not** contain
 Rust code and does not modify the Spark checkout or the HealthData app.
 
-pushes `main` to `origin` every two hours; the agent also pushes after each
-completed phase.
-
 ## Layout
 
 - `Sources/TelemetryDashboardKit` — Foundation-only parser, models, freshness,
