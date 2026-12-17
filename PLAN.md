@@ -10,9 +10,9 @@ first. Do not start work from chat history or treat an unchecked task as done.
 | Status | `in_progress` |
 | Active phase | Phase 4 — release docs and remaining verification |
 | Last completed task | 3.7 Mac menu-bar mini-meters: one micro `MiniMeterCard` per device in the status-item drop-down (custom `NSMenuItem` views hosting SwiftUI), sharing ring, core-strip, status-badge and formatting code with `DeviceCard` |
-| WIP notes | macOS-only staging project at `~/Programming/Swift/TelemetryDashboard`. Spark's Rust work is in flight; its authoritative `PLAN.md` is deliberately untouched. `docs/SPARK_PLAN_PHASE_DRAFT.md` contains the exact text to append to Spark once Phase 6.4/6.5/7 is green and tested. The 3.7 mini-meters are uncommitted for owner review; the installed `Telemetry.app` was not replaced or relaunched. |
-| Files currently dirty | 3.7 source, test, project, `README.md` and `PLAN.md` changes (uncommitted, awaiting review). |
-| Last verification | 2026-12-17 (3.7): `swift build` and `swift test` green (52 tests); Mac and iOS `xcodebuild` gates succeed with `CODE_SIGNING_ALLOWED=NO`; mini-meter layout checked by offscreen render only, live drop-down unverified. Earlier: `swift test` green (47 tests); signed Release Mac/iOS builds succeed; iPhone, iPad Pro, and iPad mini Release builds installed, launched, and verified with screenshots; Mac app installed at `~/Applications/Telemetry.app`; both Mac agents run release binaries under launchd. example-air (2026-12-04): signed Release app installed — `codesign --verify --deep --strict` passes, executable md5 identical to example-mac's; `devices.json` mirrors example-mac (loopback agent, `example-mac.local:5280`, `example-spark.local:8787`; `.local` names because Tailscale is stopped on the Air) and persists across relaunch; live sockets show the app polling all three endpoints; agent binary md5 matches the release build and power measured 4.0 W idle → 10.2 W under brief CPU load → 4.0 W, so the low idle reading is genuine. Visual UI on the Air is **unverified**: `screencapture` over SSH is denied by Screen Recording permission. |
+| WIP notes | macOS-only staging project at `~/Programming/Swift/TelemetryDashboard`. Spark's Rust work is in flight; its authoritative `PLAN.md` is deliberately untouched. `docs/SPARK_PLAN_PHASE_DRAFT.md` contains the exact text to append to Spark once Phase 6.4/6.5/7 is green and tested. The 3.7 mini-meters are committed (`5011bde`) and released as `2026.12.17 (2026121701, 5011bde)` on both Macs; iPhone/iPad installs are pending because the devices were locked. |
+| Files currently dirty | None; `main` is clean and pushed to Gitea `origin`. |
+| Last verification | 2026-12-17 release: `swift test` green (52 tests); signed Release Mac and iOS builds succeed; Mac apps on example-mac and example-air replaced at `~/Applications/Telemetry.app`, seal verified, relaunched and running. iOS devices locked at install time. Earlier: 2026-12-17 (3.7): `swift build` and `swift test` green (52 tests); Mac and iOS `xcodebuild` gates succeed with `CODE_SIGNING_ALLOWED=NO`; mini-meter layout checked by offscreen render only, live drop-down unverified. Earlier: `swift test` green (47 tests); signed Release Mac/iOS builds succeed; iPhone, iPad Pro, and iPad mini Release builds installed, launched, and verified with screenshots; Mac app installed at `~/Applications/Telemetry.app`; both Mac agents run release binaries under launchd. example-air (2026-12-04): signed Release app installed — `codesign --verify --deep --strict` passes, executable md5 identical to example-mac's; `devices.json` mirrors example-mac (loopback agent, `example-mac.local:5280`, `example-spark.local:8787`; `.local` names because Tailscale is stopped on the Air) and persists across relaunch; live sockets show the app polling all three endpoints; agent binary md5 matches the release build and power measured 4.0 W idle → 10.2 W under brief CPU load → 4.0 W, so the low idle reading is genuine. Visual UI on the Air is **unverified**: `screencapture` over SSH is denied by Screen Recording permission. |
 | Blockers | Spark-side DNS-SD is still staged only. Physical HIL for the reference board remains with the Spark project. |
 
 **Status values:** `not_started` · `in_progress` · `blocked` · `phase_complete` · `done`.
@@ -344,3 +344,21 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
   `ImageRenderer` for a layout check; the live drop-down on a running app is
   unverified because the installed app was deliberately not replaced or
   relaunched.
+
+### 2026-12-17 — Release of 3.7 menu-bar mini-meters
+
+- Owner approved release. Committed 3.7 as `5011bde` and pushed to Gitea `origin`.
+- Version stamped per the fleet convention: `CFBundleShortVersionString`
+  `2026.12.17`, `CFBundleVersion` `2026121701` in all four `Info.plist` files.
+  `GitCommit` `5011bde` is written into the built bundles after the build and the
+  bundles are re-signed with the same Apple Development identity; the seal passes
+  `codesign --verify --deep --strict`. There is no `Inject Git Version` build phase
+  yet, and the apps do not display the version.
+- Signed Release `Telemetry.app` installed with `ditto`/`rsync -a` at
+  `~/Applications/Telemetry.app` on example-mac and example-air and relaunched;
+  both are running. Previous bundles were backed up beside them.
+- iPhone, iPad Pro and iPad mini: signed Release build ready, but
+  `devicectl` reported all three devices locked, so they still run the previous
+  build. Install once they are unlocked.
+- The live menu-bar drop-down has not been visually verified.
+- `telemetry-agent` was not touched.
