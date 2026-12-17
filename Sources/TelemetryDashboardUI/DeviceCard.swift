@@ -43,17 +43,7 @@ public struct DeviceCard: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Spacer(minLength: 4)
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(statusTone)
-                            .frame(width: 6, height: 6)
-                            .shadow(color: statusTone.opacity(0.8), radius: 3)
-                        Text(statusText.uppercased())
-                            .font(.system(size: 9, weight: .bold, design: .rounded))
-                            .tracking(0.5)
-                            .foregroundStyle(statusTone)
-                            .lineLimit(1)
-                    }
+                    DeviceStatusBadge(text: statusText, tone: statusTone)
                 }
 
                 HStack(alignment: .top, spacing: 0) {
@@ -82,41 +72,25 @@ public struct DeviceCard: View {
                         .font(.system(size: 8, weight: .bold, design: .rounded))
                         .tracking(0.7)
                         .foregroundStyle(.white.opacity(0.45))
-                    HStack(spacing: 2.5) {
-                        if sample.cores.isEmpty {
-                            Text("NO PER-CORE DATA")
-                                .font(.system(size: 9, weight: .medium, design: .rounded))
-                                .foregroundStyle(.white.opacity(0.4))
-                        } else {
-                            ForEach(Array(sample.cores.prefix(32).enumerated()), id: \.offset) { _, core in
-                                RoundedRectangle(cornerRadius: 1.5)
-                                    .fill(stale ? .white.opacity(0.2) : PanelFormatting.heatColor(percent: core))
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: 10)
-                            }
-                        }
+                    if sample.cores.isEmpty {
+                        Text("NO PER-CORE DATA")
+                            .font(.system(size: 9, weight: .medium, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.4))
+                            .frame(height: 10)
+                    } else {
+                        CoreHeatStrip(cores: sample.cores, stale: stale)
                     }
-                    .frame(height: 10)
                 }
 
                 HStack(spacing: 8) {
                     DeviceTileSmall(title: "DEVICE TEMP", value: PanelFormatting.temperature(celsius: sample.temperatureC))
-                    DeviceTileSmall(title: powerTitle, value: powerText)
+                    DeviceTileSmall(title: powerTitle, value: PanelFormatting.devicePower(deciWatts: sample.powerDeciwatts))
                 }
             }
             .padding(12)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.105, green: 0.115, blue: 0.125),
-                                Color(red: 0.055, green: 0.06, blue: 0.065),
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                    .fill(TelemetryPalette.deviceCardGradient)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -138,16 +112,10 @@ public struct DeviceCard: View {
     }
 
     private var memoryPercent: UInt8? {
-        guard let used = sample.memUsedMB, let total = sample.memTotalMB, total > 0 else { return nil }
-        return UInt8(min(100, (Int(used) * 100) / Int(total)))
+        PanelFormatting.memoryPercent(usedMB: sample.memUsedMB, totalMB: sample.memTotalMB)
     }
 
     private var memoryText: String? {
         PanelFormatting.memoryPair(usedMB: sample.memUsedMB, totalMB: sample.memTotalMB)
-    }
-
-    private var powerText: String {
-        let value = PanelFormatting.power(deciWatts: sample.powerDeciwatts)
-        return value == "0.0W" ? "--" : value
     }
 }

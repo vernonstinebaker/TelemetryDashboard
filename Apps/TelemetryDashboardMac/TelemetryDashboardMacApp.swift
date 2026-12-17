@@ -5,10 +5,14 @@ import SwiftUI
 /// the dashboard window and the status item reliable outside Xcode.
 @MainActor
 @main
-final class TelemetryDashboardMacApp: NSObject, NSApplicationDelegate {
+final class TelemetryDashboardMacApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    /// Matches the refresh loop's per-pass device limit.
+    private static let maximumMenuMeters = 8
+
     private let model = DashboardModel()
     private var statusItem: NSStatusItem?
     private var window: NSWindow?
+    private var actionItems: [NSMenuItem] = []
 
     static func main() {
         MainActor.assumeIsolated {
@@ -27,6 +31,7 @@ final class TelemetryDashboardMacApp: NSObject, NSApplicationDelegate {
             accessibilityDescription: "Telemetry Dashboard"
         )
         let menu = NSMenu()
+        menu.delegate = self
         let open = NSMenuItem(
             title: "Open Dashboard",
             action: #selector(openDashboard),
@@ -45,15 +50,44 @@ final class TelemetryDashboardMacApp: NSObject, NSApplicationDelegate {
             keyEquivalent: "q"
         )
         quit.target = self
-        menu.addItem(open)
-        menu.addItem(NSMenuItem.separator())
-        menu.addItem(refresh)
-        menu.addItem(quit)
+        actionItems = [open, NSMenuItem.separator(), refresh, quit]
+        rebuildMenu(menu)
         item.menu = menu
         statusItem = item
 
         model.start()
         openDashboard()
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        rebuildMenu(menu)
+    }
+
+    /// One mini-meter per host above the fixed actions; rebuilt on every open
+    /// so added or removed devices appear without restarting.
+    private func rebuildMenu(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let readings = model.orderedReadings.prefix(Self.maximumMenuMeters)
+        for reading in readings {
+            menu.addItem(meterItem(for: reading))
+        }
+        if readings.isEmpty == false {
+            menu.addItem(NSMenuItem.separator())
+        }
+        for item in actionItems {
+            menu.addItem(item)
+        }
+    }
+
+    private func meterItem(for reading: DeviceReading) -> NSMenuItem {
+        let hostingView = NSHostingView(
+            rootView: MenuBarMeterView(fallback: reading).environment(model)
+        )
+        hostingView.frame = NSRect(origin: .zero, size: hostingView.fittingSize)
+        hostingView.autoresizingMask = [.width]
+        let item = NSMenuItem()
+        item.view = hostingView
+        return item
     }
 
     @objc private func openDashboard() {

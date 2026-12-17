@@ -1,4 +1,5 @@
 import SwiftUI
+import TelemetryDashboardKit
 #if os(iOS)
 import UIKit
 #elseif os(macOS)
@@ -66,4 +67,28 @@ public enum TelemetryPalette {
     /// Legacy C6 names retained for the frozen-panel contract.
     public static let white = ink
     public static let dim = muted
+
+    /// Dark device-card surface, shared by dashboard cards and menu-bar meters.
+    public static var deviceCardGradient: LinearGradient {
+        LinearGradient(
+            colors: [
+                Color(red: 0.105, green: 0.115, blue: 0.125),
+                Color(red: 0.055, green: 0.06, blue: 0.065),
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    /// Connection-indicator colour for a device's link status.
+    public static func statusTone(for status: LinkStatus, gpuStuck: Bool) -> Color {
+        switch status {
+        case .online:
+            return gpuStuck ? amber : green
+        case .stale:
+            return amber
+        case .waiting:
+            return muted
+        }
+    }
 }

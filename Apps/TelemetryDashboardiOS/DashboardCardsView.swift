@@ -25,7 +25,10 @@ struct DashboardCardsView: View {
                         DeviceCard(
                             name: reading.device.name,
                             statusText: reading.statusDetail,
-                            statusTone: tone(for: reading),
+                            statusTone: TelemetryPalette.statusTone(
+                                for: reading.status,
+                                gpuStuck: reading.sample.gpuStuck == true
+                            ),
                             sample: reading.sample,
                             stale: reading.status != .online,
                             selected: reading.device.id == model.store.selectedID,
@@ -48,17 +51,6 @@ struct DashboardCardsView: View {
             if showsSettingsButton {
                 Button("Settings", action: onSettings)
             }
-        }
-    }
-
-    private func tone(for reading: DeviceReading) -> Color {
-        switch reading.status {
-        case .online:
-            return reading.sample.gpuStuck == true ? TelemetryPalette.amber : TelemetryPalette.green
-        case .stale:
-            return TelemetryPalette.amber
-        case .waiting:
-            return TelemetryPalette.muted
         }
     }
 }

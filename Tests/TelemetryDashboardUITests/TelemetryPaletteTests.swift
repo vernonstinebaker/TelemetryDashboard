@@ -1,5 +1,6 @@
 import SwiftUI
 import Testing
+import TelemetryDashboardKit
 @testable import TelemetryDashboardUI
 
 @Suite struct TelemetryPaletteTests {
@@ -8,5 +9,12 @@ import Testing
         #expect(TelemetryPalette.white != .clear)
         #expect(TelemetryPalette.card != .clear)
         #expect(TelemetryPalette.background != .clear)
+    }
+
+    @Test func statusToneFollowsLinkStatus() {
+        #expect(TelemetryPalette.statusTone(for: .online, gpuStuck: false) == TelemetryPalette.green)
+        #expect(TelemetryPalette.statusTone(for: .online, gpuStuck: true) == TelemetryPalette.amber)
+        #expect(TelemetryPalette.statusTone(for: .stale, gpuStuck: false) == TelemetryPalette.amber)
+        #expect(TelemetryPalette.statusTone(for: .waiting, gpuStuck: false) == TelemetryPalette.muted)
     }
 }

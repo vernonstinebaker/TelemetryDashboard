@@ -23,6 +23,13 @@ public enum PanelFormatting {
         return "\(deciWatts / 10).\(deciWatts % 10)W"
     }
 
+    /// Device cards show a zero-effective power reading as `--` rather than a
+    /// false `0.0W`.
+    public static func devicePower(deciWatts: UInt32?) -> String {
+        guard let deciWatts, deciWatts > 0 else { return missing }
+        return power(deciWatts: deciWatts)
+    }
+
     public static func temperature(celsius: Int16?) -> String {
         guard let celsius else { return missing }
         return "\(celsius)°"
@@ -45,6 +52,12 @@ public enum PanelFormatting {
         let used = (UInt64(usedMB) + 500) / 1_000
         let total = (UInt64(totalMB) + 500) / 1_000
         return "\(used)/\(total) GB"
+    }
+
+    /// Memory gauge value; `nil` unless both used and a non-zero total are known.
+    public static func memoryPercent(usedMB: UInt32?, totalMB: UInt32?) -> UInt8? {
+        guard let usedMB, let totalMB, totalMB > 0 else { return nil }
+        return UInt8(min(100, (UInt64(usedMB) * 100) / UInt64(totalMB)))
     }
 
     /// Upstream heat colours: green below 55, interpolating to amber at 100.

@@ -9,10 +9,10 @@ first. Do not start work from chat history or treat an unchecked task as done.
 |---|---|
 | Status | `in_progress` |
 | Active phase | Phase 4 — release docs and remaining verification |
-| Last completed task | Cross-device dashboard: per-device cards, adaptive iPad sidebar, persisted drag reorder, Mac window autosave, used/total GB memory, launchd agents on example-mac and example-air; signed Release Telemetry.app installed and configured on example-air |
-| WIP notes | macOS-only staging project at `~/Programming/Swift/TelemetryDashboard`. Spark's Rust work is in flight; its authoritative `PLAN.md` is deliberately untouched. `docs/SPARK_PLAN_PHASE_DRAFT.md` contains the exact text to append to Spark once Phase 6.4/6.5/7 is green and tested. |
-| Files currently dirty | `README.md` and `PLAN.md` record this deployment; no source changes. `main` otherwise clean. |
-| Last verification | `swift test` green (47 tests); signed Release Mac/iOS builds succeed; iPhone, iPad Pro, and iPad mini Release builds installed, launched, and verified with screenshots; Mac app installed at `~/Applications/Telemetry.app`; both Mac agents run release binaries under launchd. example-air (2026-12-04): signed Release app installed — `codesign --verify --deep --strict` passes, executable md5 identical to example-mac's; `devices.json` mirrors example-mac (loopback agent, `example-mac.local:5280`, `example-spark.local:8787`; `.local` names because Tailscale is stopped on the Air) and persists across relaunch; live sockets show the app polling all three endpoints; agent binary md5 matches the release build and power measured 4.0 W idle → 10.2 W under brief CPU load → 4.0 W, so the low idle reading is genuine. Visual UI on the Air is **unverified**: `screencapture` over SSH is denied by Screen Recording permission. |
+| Last completed task | 3.7 Mac menu-bar mini-meters: one micro `MiniMeterCard` per device in the status-item drop-down (custom `NSMenuItem` views hosting SwiftUI), sharing ring, core-strip, status-badge and formatting code with `DeviceCard` |
+| WIP notes | macOS-only staging project at `~/Programming/Swift/TelemetryDashboard`. Spark's Rust work is in flight; its authoritative `PLAN.md` is deliberately untouched. `docs/SPARK_PLAN_PHASE_DRAFT.md` contains the exact text to append to Spark once Phase 6.4/6.5/7 is green and tested. The 3.7 mini-meters are uncommitted for owner review; the installed `Telemetry.app` was not replaced or relaunched. |
+| Files currently dirty | 3.7 source, test, project, `README.md` and `PLAN.md` changes (uncommitted, awaiting review). |
+| Last verification | 2026-12-17 (3.7): `swift build` and `swift test` green (52 tests); Mac and iOS `xcodebuild` gates succeed with `CODE_SIGNING_ALLOWED=NO`; mini-meter layout checked by offscreen render only, live drop-down unverified. Earlier: `swift test` green (47 tests); signed Release Mac/iOS builds succeed; iPhone, iPad Pro, and iPad mini Release builds installed, launched, and verified with screenshots; Mac app installed at `~/Applications/Telemetry.app`; both Mac agents run release binaries under launchd. example-air (2026-12-04): signed Release app installed — `codesign --verify --deep --strict` passes, executable md5 identical to example-mac's; `devices.json` mirrors example-mac (loopback agent, `example-mac.local:5280`, `example-spark.local:8787`; `.local` names because Tailscale is stopped on the Air) and persists across relaunch; live sockets show the app polling all three endpoints; agent binary md5 matches the release build and power measured 4.0 W idle → 10.2 W under brief CPU load → 4.0 W, so the low idle reading is genuine. Visual UI on the Air is **unverified**: `screencapture` over SSH is denied by Screen Recording permission. |
 | Blockers | Spark-side DNS-SD is still staged only. Physical HIL for the reference board remains with the Spark project. |
 
 **Status values:** `not_started` · `in_progress` · `blocked` · `phase_complete` · `done`.
@@ -173,6 +173,15 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
 - [x] **3.6 Widgets.** App Group snapshot providers and widget bundle for both
       platforms. Tests: `provider_reads_shared_snapshot`,
       `provider_uses_expired_policy`.
+- [x] **3.7 Menu-bar mini-meters.** The status-item drop-down shows one
+      micro-sized device card per host (max 8, the refresh limit) above Open
+      Dashboard / Refresh / Quit, live while open. Shared `MiniMeterCard`,
+      `CoreHeatStrip`, `DeviceStatusBadge`, `PanelFormatting.memoryPercent`/
+      `devicePower` and `TelemetryPalette.statusTone` replace duplicated card
+      code. Tests: `memoryPercentKeepsMissingNil`,
+      `devicePowerHidesZeroAndMissing`, `statusToneFollowsLinkStatus`,
+      `miniMeterFitsMenuBarBudget`, `miniMeterKeepsHeightWhenMetricsAreMissing`.
+      Live menu rendering on a running app is **unverified**.
 
 **Exit:** both `xcodebuild` gates green; no device/HIL claim.
 
@@ -314,3 +323,24 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
   ~4.0 W — the low idle draw is genuine sensor behaviour, not a stale agent.
 - Visual UI verification on the Air remains unverified: `screencapture` over
   SSH is denied by Screen Recording permission.
+
+### 2026-12-17 — Menu-bar mini-meters (3.7)
+
+- The Mac status-item menu now starts with one `MiniMeterCard` per device:
+  host name and connection badge, 44 pt CPU/GPU/MEM rings, TEMP/POWER
+  readouts and a 7 pt per-core heat strip on the dark card surface. Ring
+  sub-labels (GPU MHz, used/total GB), the CPU CORES caption and the readout
+  tiles are dropped. Missing metrics stay `--`; stale hosts render grey.
+- Each meter is an `NSMenuItem` whose view is an `NSHostingView` reading the
+  live `DashboardModel`; the delegate rebuilds the meters in
+  `menuNeedsUpdate(_:)`, so device changes appear on the next open. The
+  existing Open Dashboard, Refresh (⌘R) and Quit (⌘Q) items are unchanged.
+- `DeviceCard` now uses the extracted `CoreHeatStrip`, `DeviceStatusBadge`,
+  `TelemetryPalette.deviceCardGradient`, `PanelFormatting.memoryPercent` and
+  `devicePower`; `DeviceRing` gained a `lineWidth` parameter (default 7, so
+  dashboard rendering is unchanged). Both apps use `TelemetryPalette.statusTone`.
+- `swift build` and `swift test` green (52 tests); Mac and iOS `xcodebuild`
+  gates succeed with signing disabled. The card was rendered offscreen with
+  `ImageRenderer` for a layout check; the live drop-down on a running app is
+  unverified because the installed app was deliberately not replaced or
+  relaunched.

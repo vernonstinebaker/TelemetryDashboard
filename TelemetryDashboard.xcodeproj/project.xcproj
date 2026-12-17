@@ -46,6 +46,9 @@
         { "path": "DevicePanelCard.swift", "target-membership": [ "TelemetryDashboardUI/compile-sources" ] },
         { "path": "DeviceCard.swift", "target-membership": [ "TelemetryDashboardUI/compile-sources" ] },
         { "path": "DeviceTileSmall.swift", "target-membership": [ "TelemetryDashboardUI/compile-sources" ] },
+        { "path": "CoreHeatStrip.swift", "target-membership": [ "TelemetryDashboardUI/compile-sources" ] },
+        { "path": "DeviceStatusBadge.swift", "target-membership": [ "TelemetryDashboardUI/compile-sources" ] },
+        { "path": "MiniMeterCard.swift", "target-membership": [ "TelemetryDashboardUI/compile-sources" ] },
       ],
     }, {
       "kind": "group",
@@ -64,6 +67,7 @@
         { "path": "PanelFormattingTests.swift", "target-membership": [ "TelemetryDashboardUITests/compile-sources" ] },
         { "path": "PanelGeometryTests.swift", "target-membership": [ "TelemetryDashboardUITests/compile-sources" ] },
         { "path": "TelemetryPaletteTests.swift", "target-membership": [ "TelemetryDashboardUITests/compile-sources" ] },
+        { "path": "MiniMeterCardTests.swift", "target-membership": [ "TelemetryDashboardUITests/compile-sources" ] },
       ],
     }, {
       "kind": "group",

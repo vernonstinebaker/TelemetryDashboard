@@ -45,4 +45,21 @@ import Testing
         #expect(PanelFormatting.memoryPair(usedMB: 106_293, totalMB: 130_661) == "106/131 GB")
         #expect(PanelFormatting.memoryPair(usedMB: nil, totalMB: 130_661) == nil)
     }
+
+    @Test func memoryPercentKeepsMissingNil() {
+        #expect(PanelFormatting.memoryPercent(usedMB: 57_000, totalMB: 69_000) == 82)
+        #expect(PanelFormatting.memoryPercent(usedMB: nil, totalMB: 69_000) == nil)
+        #expect(PanelFormatting.memoryPercent(usedMB: 1_000, totalMB: nil) == nil)
+        #expect(PanelFormatting.memoryPercent(usedMB: 1_000, totalMB: 0) == nil)
+        #expect(PanelFormatting.memoryPercent(usedMB: 80_000, totalMB: 64_000) == 100)
+    }
+}
+
+@Suite struct DevicePowerTests {
+    @Test func devicePowerHidesZeroAndMissing() {
+        #expect(PanelFormatting.devicePower(deciWatts: 867) == "86.7W")
+        #expect(PanelFormatting.devicePower(deciWatts: 5) == "0.5W")
+        #expect(PanelFormatting.devicePower(deciWatts: 0) == "--")
+        #expect(PanelFormatting.devicePower(deciWatts: nil) == "--")
+    }
 }

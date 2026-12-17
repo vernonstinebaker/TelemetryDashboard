@@ -98,8 +98,7 @@ public struct DevicePanelCard: View {
     }
 
     private var memoryPercent: UInt8? {
-        guard let used = sample.memUsedMB, let total = sample.memTotalMB, total > 0 else { return nil }
-        return UInt8(min(100, (Int(used) * 100) / Int(total)))
+        PanelFormatting.memoryPercent(usedMB: sample.memUsedMB, totalMB: sample.memTotalMB)
     }
 
     private var memoryText: String? {

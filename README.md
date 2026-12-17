@@ -42,6 +42,11 @@ unit). They are reviewed artifacts, not auto-installed.
 - Cards support drag-to-reorder (press-and-drag on macOS, press-and-hold then
   drag on iPhone/iPad); the order persists.
 - Mac window size and position persist between launches.
+- The Mac menu-bar drop-down shows a mini-meter per device (up to eight):
+  host name and connection indicator, CPU/GPU/MEM gauges, temperature,
+  power and the per-core strip. Ring sub-labels (GPU MHz, used/total GB) and
+  the cores caption are dropped to fit; Open Dashboard, Refresh and Quit stay
+  below the meters.
 - iPad uses a sidebar in regular width; iPhone remains single-column.
 
 ## Status

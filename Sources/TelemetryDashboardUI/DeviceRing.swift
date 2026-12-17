@@ -9,6 +9,7 @@ public struct DeviceRing: View {
     public let stale: Bool
     public let warning: Bool
     public let size: CGFloat
+    public let lineWidth: CGFloat
 
     public init(
         value: UInt8?,
@@ -16,7 +17,8 @@ public struct DeviceRing: View {
         label: String,
         stale: Bool = false,
         warning: Bool = false,
-        size: CGFloat = 92
+        size: CGFloat = 92,
+        lineWidth: CGFloat = 7
     ) {
         self.value = value
         self.sub = sub
@@ -24,6 +26,7 @@ public struct DeviceRing: View {
         self.stale = stale
         self.warning = warning
         self.size = size
+        self.lineWidth = lineWidth
     }
 
     private var fraction: CGFloat {
@@ -42,13 +45,13 @@ public struct DeviceRing: View {
             ZStack {
                 Circle()
                     .trim(from: 0.125, to: 0.875)
-                    .stroke(TelemetryPalette.track, style: StrokeStyle(lineWidth: 7, lineCap: .butt))
+                    .stroke(TelemetryPalette.track, style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
                     .rotationEffect(.degrees(90))
                 Circle()
                     .trim(from: 0.125, to: 0.125 + 0.75 * fraction)
-                    .stroke(accent, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .stroke(accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                     .rotationEffect(.degrees(90))
-                    .shadow(color: accent.opacity(stale ? 0 : 0.35), radius: 5)
+                    .shadow(color: accent.opacity(stale ? 0 : 0.35), radius: lineWidth * 5 / 7)
                 VStack(spacing: 0) {
                     Text(PanelFormatting.percent(value))
                         .font(.system(size: size * 0.24, weight: .bold, design: .rounded))
