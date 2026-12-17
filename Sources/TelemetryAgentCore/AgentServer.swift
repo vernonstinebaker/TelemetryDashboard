@@ -3,20 +3,30 @@ import Network
 import TelemetryDashboardKit
 
 /// Bounded HTTP/1.1 server for one stat feed. Only GET/HEAD are accepted, one
-/// request per connection, with a small request-line cap and no request body.
+/// request per connection, with a small request-line cap, no request body, a
+/// request deadline and a cap on concurrent connections.
 public final class AgentServer: @unchecked Sendable {
+    /// Returns the sample to serve and its age in seconds. Called on the
+    /// server queue; it must be thread-safe and should be cached.
+    public typealias Provider = @Sendable () -> (sample: TelemetrySample, ageSeconds: TimeInterval)
+
+    static let maximumConnections = 32
+
     private let listener: NWListener
+    /// The listener and every connection run on this one serial queue, so
+    /// `connections` and per-connection state need no other locking.
     private let queue = DispatchQueue(label: "telemetry-agent.listener")
-    private let provider: @MainActor () -> TelemetrySample
+    private let provider: Provider
     private let instanceID: String
-    private let now: () -> Date
+    private let requestTimeout: TimeInterval
+    private var connections: [ObjectIdentifier: AgentConnection] = [:]
 
     public init(
         port: UInt16,
         bindAddress: String? = nil,
         instanceID: String,
-        provider: @escaping @MainActor () -> TelemetrySample,
-        now: @escaping () -> Date = Date.init
+        requestTimeout: TimeInterval = 5,
+        provider: @escaping Provider
     ) throws {
         let parameters = NWParameters.tcp
         parameters.allowLocalEndpointReuse = true
@@ -33,7 +43,16 @@ public final class AgentServer: @unchecked Sendable {
         self.listener = try NWListener(using: parameters, on: listenerPort)
         self.provider = provider
         self.instanceID = instanceID
-        self.now = now
+        self.requestTimeout = requestTimeout
+    }
+
+    /// The bound port once the listener is ready.
+    public var port: UInt16? {
+        listener.port?.rawValue
+    }
+
+    var openConnectionCount: Int {
+        queue.sync { connections.count }
     }
 
     public func start() {
@@ -50,45 +69,98 @@ public final class AgentServer: @unchecked Sendable {
             }
         }
         listener.newConnectionHandler = { [weak self] connection in
-            guard let self else { return }
-            _ = AgentConnection(
-                connection: connection,
-                provider: self.provider,
-                instanceID: self.instanceID,
-                now: self.now
-            )
+            guard let self else {
+                connection.cancel()
+                return
+            }
+            self.accept(connection)
         }
         listener.start(queue: queue)
     }
 
+    /// Must not be called from the server queue.
     public func stop() {
-        listener.cancel()
+        queue.sync {
+            listener.cancel()
+            for connection in Array(connections.values) {
+                connection.close()
+            }
+        }
+    }
+
+    private func accept(_ connection: NWConnection) {
+        guard connections.count < Self.maximumConnections else {
+            connection.cancel()
+            return
+        }
+        let agentConnection = AgentConnection(
+            connection: connection,
+            queue: queue,
+            provider: provider,
+            instanceID: instanceID,
+            timeout: requestTimeout,
+            onClose: { [weak self] closed in
+                self?.connections[ObjectIdentifier(closed)] = nil
+            }
+        )
+        connections[ObjectIdentifier(agentConnection)] = agentConnection
+        agentConnection.start()
     }
 }
 
+/// Owned by `AgentServer.connections` until `close()`; its callbacks hold it
+/// weakly, so a closed connection is freed even if a callback never fires.
 private final class AgentConnection: @unchecked Sendable {
     private let connection: NWConnection
-    private let provider: @MainActor () -> TelemetrySample
+    private let queue: DispatchQueue
+    private let provider: AgentServer.Provider
     private let instanceID: String
-    private let now: () -> Date
+    private let timeout: TimeInterval
+    private let onClose: (AgentConnection) -> Void
     private var buffer = Data()
+    /// A timer source rather than `asyncAfter`, which would keep every
+    /// cancelled work item queued until its deadline.
+    private var deadline: DispatchSourceTimer?
+    private var isClosed = false
 
     init(
         connection: NWConnection,
-        provider: @escaping @MainActor () -> TelemetrySample,
+        queue: DispatchQueue,
+        provider: @escaping AgentServer.Provider,
         instanceID: String,
-        now: @escaping () -> Date
+        timeout: TimeInterval,
+        onClose: @escaping (AgentConnection) -> Void
     ) {
         self.connection = connection
+        self.queue = queue
         self.provider = provider
         self.instanceID = instanceID
-        self.now = now
-        connection.start(queue: .global(qos: .utility))
+        self.timeout = timeout
+        self.onClose = onClose
+    }
+
+    func start() {
+        let deadline = DispatchSource.makeTimerSource(queue: queue)
+        deadline.schedule(deadline: .now() + timeout)
+        deadline.setEventHandler { [weak self] in self?.close() }
+        deadline.resume()
+        self.deadline = deadline
+        connection.start(queue: queue)
         receive()
     }
 
+    func close() {
+        guard isClosed == false else { return }
+        isClosed = true
+        deadline?.cancel()
+        deadline = nil
+        connection.cancel()
+        onClose(self)
+    }
+
     private func receive() {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 4_096) { data, _, isComplete, error in
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 4_096) { [weak self] data, _, isComplete, error in
+            guard let self, self.isClosed == false else { return }
             if let data { self.buffer.append(data) }
             if let newline = self.buffer.firstIndex(of: 0x0A) {
                 self.respond(upTo: newline)
@@ -103,57 +175,40 @@ private final class AgentConnection: @unchecked Sendable {
     }
 
     private func respond(upTo newline: Data.Index) {
-        let lineData = buffer[..<newline]
-        buffer.removeSubrange(...newline)
-        let line = String(decoding: lineData, as: UTF8.self)
+        let line = String(decoding: buffer[..<newline], as: UTF8.self)
+        buffer.removeAll()
 
-        Task { @MainActor in
-            let request: AgentRequest
-            do {
-                request = try AgentHTTP.parse(requestLine: line)
-            } catch {
-                self.send(status: 400, body: "bad request\n", contentType: "text/plain; charset=utf-8", headOnly: false)
-                return
-            }
-            let sample = self.provider()
-            let age = max(0, self.now().timeIntervalSince1970 - self.receivedAt)
-            let response = AgentHTTP.response(
-                for: request,
-                sample: sample,
-                ageSeconds: age,
-                instanceID: self.instanceID
-            )
-            self.send(
-                status: response.status,
-                body: request.headOnly ? "" : response.body,
-                contentType: response.contentType,
-                headOnly: request.headOnly
-            )
+        let request: AgentRequest
+        do {
+            request = try AgentHTTP.parse(requestLine: line)
+        } catch {
+            send(status: 400, body: "bad request\n", contentType: "text/plain; charset=utf-8")
+            return
         }
+        let snapshot = provider()
+        let response = AgentHTTP.response(
+            for: request,
+            sample: snapshot.sample,
+            ageSeconds: snapshot.ageSeconds,
+            instanceID: instanceID
+        )
+        send(
+            status: response.status,
+            body: request.headOnly ? "" : response.body,
+            contentType: response.contentType
+        )
     }
 
-    private var receivedAt: TimeInterval {
-        // Sampling happens immediately before each response, so age is ~0.
-        now().timeIntervalSince1970
-    }
-
-    private func send(status: Int, body: String, contentType: String, headOnly: Bool) {
+    private func send(status: Int, body: String, contentType: String) {
         let payload = Data(body.utf8)
-        let reason = Self.reason(status)
-        let header = "HTTP/1.1 \(status) \(reason)\r\n" +
+        let header = "HTTP/1.1 \(status) \(Self.reason(status))\r\n" +
             "Content-Type: \(contentType)\r\n" +
             "Content-Length: \(payload.count)\r\n" +
             "Cache-Control: no-store\r\n" +
             "Connection: close\r\n\r\n"
-        connection.send(content: Data(header.utf8), completion: .contentProcessed { _ in
-            self.connection.send(content: payload, completion: .contentProcessed { _ in
-                self.close()
-            })
+        connection.send(content: Data(header.utf8) + payload, completion: .contentProcessed { [weak self] _ in
+            self?.close()
         })
-    }
-
-    private func close() {
-        connection.cancel()
     }
 
     private static func reason(_ status: Int) -> String {

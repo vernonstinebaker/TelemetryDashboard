@@ -10,6 +10,7 @@ import IOKit
 final class SMCPowerReader: @unchecked Sendable {
     private var connection: io_connect_t = 0
     private let lock = NSLock()
+    private var keyInfoCache: [String: (size: UInt32, type: UInt32)] = [:]
 
     private static let keyInfoOffset = 28
     private static let typeOffset = 32
@@ -65,6 +66,7 @@ final class SMCPowerReader: @unchecked Sendable {
     }
 
     private func keyInfo(_ key: String) -> (size: UInt32, type: UInt32)? {
+        if let cached = keyInfoCache[key] { return cached }
         var input = [UInt8](repeating: 0, count: 80)
         Self.putU32(&input, 0, Self.fourcc(key))
         input[Self.commandOffset] = 9 // key info
@@ -73,6 +75,7 @@ final class SMCPowerReader: @unchecked Sendable {
         let size = Self.getU32(output, Self.keyInfoOffset)
         let type = Self.getU32(output, Self.typeOffset)
         guard size > 0, size <= 32 else { return nil }
+        keyInfoCache[key] = (size, type)
         return (size, type)
     }
 

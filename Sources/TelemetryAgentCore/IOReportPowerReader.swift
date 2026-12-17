@@ -6,8 +6,8 @@ import IOKit
 /// Every failure path returns `nil` rather than guessing.
 final class IOReportPowerReader: @unchecked Sendable {
     private typealias CopyChannelsFn = @convention(c) (CFString, CFString?, UInt64, UInt64, UInt64) -> Unmanaged<CFMutableDictionary>?
-    private typealias CreateSubscriptionFn = @convention(c) (UnsafeMutableRawPointer?, CFMutableDictionary, UnsafeMutablePointer<Unmanaged<CFMutableDictionary>?>?, UInt64, UnsafeMutableRawPointer?) -> OpaquePointer?
-    private typealias CreateSamplesFn = @convention(c) (OpaquePointer?, CFMutableDictionary, UnsafeMutableRawPointer?) -> Unmanaged<CFDictionary>?
+    private typealias CreateSubscriptionFn = @convention(c) (UnsafeMutableRawPointer?, CFMutableDictionary, UnsafeMutablePointer<Unmanaged<CFMutableDictionary>?>?, UInt64, UnsafeMutableRawPointer?) -> Unmanaged<CFTypeRef>?
+    private typealias CreateSamplesFn = @convention(c) (CFTypeRef, CFMutableDictionary, UnsafeMutableRawPointer?) -> Unmanaged<CFDictionary>?
     private typealias CreateDeltaFn = @convention(c) (CFDictionary, CFDictionary, UnsafeMutableRawPointer?) -> Unmanaged<CFDictionary>?
     private typealias GetStringFn = @convention(c) (CFDictionary) -> Unmanaged<CFString>?
     private typealias GetIntFn = @convention(c) (CFDictionary, Int32) -> Int64
@@ -19,7 +19,7 @@ final class IOReportPowerReader: @unchecked Sendable {
     private let getUnit: GetStringFn
     private let getInteger: GetIntFn
 
-    private let subscription: OpaquePointer
+    private let subscription: CFTypeRef
     private let channels: CFMutableDictionary
     private let lock = NSLock()
     private var previousSample: CFDictionary?
@@ -43,7 +43,9 @@ final class IOReportPowerReader: @unchecked Sendable {
         else { return nil }
         let channels = rawChannels.takeRetainedValue()
         var subscribed: Unmanaged<CFMutableDictionary>?
-        guard let subscription = createSubscription(nil, channels, &subscribed, 0, nil) else { return nil }
+        guard let subscription = createSubscription(nil, channels, &subscribed, 0, nil)?.takeRetainedValue() else {
+            return nil
+        }
         self.subscription = subscription
         self.channels = subscribed?.takeRetainedValue() ?? channels
         self.createSamples = createSamples

@@ -35,6 +35,12 @@ swift build -c release
 Example service definitions are in `packaging/` (launchd plist and systemd
 unit). They are reviewed artifacts, not auto-installed.
 
+The agent is meant to run for weeks. One real sample is shared for 0.75 s
+across all `/stat` and `/healthz` requests, so several pollers cost one sensor
+scan (the HID temperature read dominates, ~0.1 s). The served host name
+(`<LocalHostName>.local`, lowercased) is resolved once at startup with no DNS
+lookup, and idle connections are closed after 5 s.
+
 ## Dashboard behavior
 
 - One card per device, modeled on the physical panel.

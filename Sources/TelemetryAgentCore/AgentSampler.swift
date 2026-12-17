@@ -4,31 +4,44 @@ import TelemetryDashboardKit
 import Darwin
 #endif
 
-/// macOS sampler using only public Darwin APIs. GPU utilisation, SoC
-/// temperature and SoC power draw deliberately stay nil: there is no public
-/// system-wide source for them.
+/// macOS sampler: CPU, per-core CPU and memory from public Darwin APIs; GPU,
+/// temperature and power from `MacSensorReader`. Each call is a full, real
+/// sample; put a `SampleCache` in front of it to absorb request bursts.
 public final class MacSystemSampler: MacMetricsSampling, @unchecked Sendable {
     private let lock = NSLock()
     private let sensors = MacSensorReader()
+    private let host: String?
+    /// One send right for the sampler's lifetime; every `mach_host_self()`
+    /// call adds a user reference that must be deallocated.
+    private let hostPort = mach_host_self()
     private var previousTicks: [UInt64]?
     private var previousCoreTicks: [[UInt64]] = []
 
-    public init() {}
+    /// `host` is resolved once here, never per sample.
+    public init(host: String? = AgentHostName.resolve()) {
+        self.host = host
+    }
+
+    deinit {
+        mach_port_deallocate(mach_task_self_, hostPort)
+    }
 
     public func sample(now: Date) -> TelemetrySample {
-        let cpu = sampleCPU()
-        let memory = sampleMemory()
-        return TelemetrySample(
-            version: .v2,
-            cpu: cpu,
-            gpu: sensors.gpuUtilization(),
-            memUsedMB: memory.used,
-            memTotalMB: memory.total,
-            temperatureC: sensors.temperatureCelsius(),
-            powerDeciwatts: sensors.packagePowerWatts().map { UInt32(($0 * 10).rounded()) },
-            cores: sampleCoreCPU(),
-            host: Host.current().name
-        )
+        lock.withLock {
+            let cpu = sampleCPU()
+            let memory = sampleMemory()
+            return TelemetrySample(
+                version: .v2,
+                cpu: cpu,
+                gpu: sensors.gpuUtilization(),
+                memUsedMB: memory.used,
+                memTotalMB: memory.total,
+                temperatureC: sensors.temperatureCelsius(),
+                powerDeciwatts: sensors.packagePowerWatts().map { UInt32(($0 * 10).rounded()) },
+                cores: sampleCoreCPU(),
+                host: host
+            )
+        }
     }
 
     private func sampleCoreCPU() -> [UInt8] {
@@ -37,7 +50,7 @@ public final class MacSystemSampler: MacMetricsSampling, @unchecked Sendable {
         var info: processor_info_array_t?
         var infoCount: mach_msg_type_number_t = 0
         guard host_processor_info(
-            mach_host_self(),
+            hostPort,
             PROCESSOR_CPU_LOAD_INFO,
             &cpuCount,
             &info,
@@ -63,8 +76,6 @@ public final class MacSystemSampler: MacMetricsSampling, @unchecked Sendable {
             ])
         }
 
-        lock.lock()
-        defer { lock.unlock() }
         let previous = previousCoreTicks
         previousCoreTicks = current
         guard previous.count == current.count else { return [] }
@@ -88,7 +99,7 @@ public final class MacSystemSampler: MacMetricsSampling, @unchecked Sendable {
         var info = host_cpu_load_info_data_t()
         let status = withUnsafeMutablePointer(to: &info) { pointer in
             pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { ints in
-                host_statistics64(mach_host_self(), HOST_CPU_LOAD_INFO, ints, &count)
+                host_statistics64(hostPort, HOST_CPU_LOAD_INFO, ints, &count)
             }
         }
         guard status == KERN_SUCCESS else { return nil }
@@ -98,8 +109,6 @@ public final class MacSystemSampler: MacMetricsSampling, @unchecked Sendable {
             UInt64(info.cpu_ticks.2),
             UInt64(info.cpu_ticks.3),
         ]
-        lock.lock()
-        defer { lock.unlock() }
         let previous = previousTicks
         previousTicks = current
         guard let previous else { return nil }
@@ -121,12 +130,12 @@ public final class MacSystemSampler: MacMetricsSampling, @unchecked Sendable {
         var stats = vm_statistics64_data_t()
         let status = withUnsafeMutablePointer(to: &stats) { pointer in
             pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { ints in
-                host_statistics64(mach_host_self(), HOST_VM_INFO64, ints, &count)
+                host_statistics64(hostPort, HOST_VM_INFO64, ints, &count)
             }
         }
         guard status == KERN_SUCCESS else { return (nil, nil) }
         var pageSize: vm_size_t = 0
-        guard host_page_size(mach_host_self(), &pageSize) == KERN_SUCCESS else { return (nil, nil) }
+        guard host_page_size(hostPort, &pageSize) == KERN_SUCCESS else { return (nil, nil) }
         let pages = UInt64(stats.active_count)
             + UInt64(stats.inactive_count)
             + UInt64(stats.wire_count)

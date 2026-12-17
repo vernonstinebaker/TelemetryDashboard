@@ -9,10 +9,10 @@ first. Do not start work from chat history or treat an unchecked task as done.
 |---|---|
 | Status | `in_progress` |
 | Active phase | Phase 4 — release docs and remaining verification |
-| Last completed task | 3.7 Mac menu-bar mini-meters: one micro `MiniMeterCard` per device in the status-item drop-down (custom `NSMenuItem` views hosting SwiftUI), sharing ring, core-strip, status-badge and formatting code with `DeviceCard` |
+| Last completed task | 2L.5 agent leak and overhead fix (uncommitted, not deployed): HID CoreFoundation leaks released, host name resolved once, 0.75 s shared sample cache, connection deadline/cap. Before that: 3.7 Mac menu-bar mini-meters |
 | WIP notes | macOS-only staging project at `~/Programming/Swift/TelemetryDashboard`. Spark's Rust work is in flight; its authoritative `PLAN.md` is deliberately untouched. `docs/SPARK_PLAN_PHASE_DRAFT.md` contains the exact text to append to Spark once Phase 6.4/6.5/7 is green and tested. The 3.7 mini-meters are committed (`5011bde`) and released as `2026.12.17 (2026121701, 5011bde)` on both Macs; iPhone/iPad installs are pending because the devices were locked. |
-| Files currently dirty | None; `main` is clean and pushed to Gitea `origin`. |
-| Last verification | 2026-12-17 release: `swift test` green (52 tests); signed Release Mac and iOS builds succeed; Mac apps on example-mac and example-air replaced at `~/Applications/Telemetry.app`, seal verified, relaunched and running. iOS devices locked at install time. Earlier: 2026-12-17 (3.7): `swift build` and `swift test` green (52 tests); Mac and iOS `xcodebuild` gates succeed with `CODE_SIGNING_ALLOWED=NO`; mini-meter layout checked by offscreen render only, live drop-down unverified. Earlier: `swift test` green (47 tests); signed Release Mac/iOS builds succeed; iPhone, iPad Pro, and iPad mini Release builds installed, launched, and verified with screenshots; Mac app installed at `~/Applications/Telemetry.app`; both Mac agents run release binaries under launchd. example-air (2026-12-04): signed Release app installed — `codesign --verify --deep --strict` passes, executable md5 identical to example-mac's; `devices.json` mirrors example-mac (loopback agent, `example-mac.local:5280`, `example-spark.local:8787`; `.local` names because Tailscale is stopped on the Air) and persists across relaunch; live sockets show the app polling all three endpoints; agent binary md5 matches the release build and power measured 4.0 W idle → 10.2 W under brief CPU load → 4.0 W, so the low idle reading is genuine. Visual UI on the Air is **unverified**: `screencapture` over SSH is denied by Screen Recording permission. |
+| Files currently dirty | 2L.5 (awaiting owner review): `Sources/TelemetryAgentCore/{MacSensorReader,AgentSampler,AgentServer,IOReportPowerReader,SMCPowerReader}.swift`, new `AgentHostName.swift`/`SampleCache.swift`, `Sources/TelemetryAgent/main.swift`, four new test files in `Tests/TelemetryAgentCoreTests`, `README.md`, this file. `~/bin/telemetry-agent` and the launchd agents still run the leaking build until redeployed. |
+| Last verification | 2026-12-17 (2L.5): `swift test` green (66 tests); `swift build -c release --product telemetry-agent` succeeds; spare-port soak of the release agent shows no heap growth (see progress log). Earlier 2026-12-17 release: `swift test` green (52 tests); signed Release Mac and iOS builds succeed; Mac apps on example-mac and example-air replaced at `~/Applications/Telemetry.app`, seal verified, relaunched and running. iOS devices locked at install time. Earlier: 2026-12-17 (3.7): `swift build` and `swift test` green (52 tests); Mac and iOS `xcodebuild` gates succeed with `CODE_SIGNING_ALLOWED=NO`; mini-meter layout checked by offscreen render only, live drop-down unverified. Earlier: `swift test` green (47 tests); signed Release Mac/iOS builds succeed; iPhone, iPad Pro, and iPad mini Release builds installed, launched, and verified with screenshots; Mac app installed at `~/Applications/Telemetry.app`; both Mac agents run release binaries under launchd. example-air (2026-12-04): signed Release app installed — `codesign --verify --deep --strict` passes, executable md5 identical to example-mac's; `devices.json` mirrors example-mac (loopback agent, `example-mac.local:5280`, `example-spark.local:8787`; `.local` names because Tailscale is stopped on the Air) and persists across relaunch; live sockets show the app polling all three endpoints; agent binary md5 matches the release build and power measured 4.0 W idle → 10.2 W under brief CPU load → 4.0 W, so the low idle reading is genuine. Visual UI on the Air is **unverified**: `screencapture` over SSH is denied by Screen Recording permission. |
 | Blockers | Spark-side DNS-SD is still staged only. Physical HIL for the reference board remains with the Spark project. |
 
 **Status values:** `not_started` · `in_progress` · `blocked` · `phase_complete` · `done`.
@@ -147,6 +147,15 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
       where Bonjour cannot reach. Cards show memory as `used/total GB`, persist
       drag order, and the Mac window restores its frame. iPads use an adaptive
       sidebar in regular width; iPhones stay single-column.
+- [x] **2L.5 Long-running agent hygiene.** Every HID `Copy` result is released
+      (the agent had reached a ~76 GB footprint after ~7 days); the host name is
+      resolved once from `LocalHostName` instead of `Host.current()` per sample;
+      `SampleCache` shares one real sample for 0.75 s across `/stat` and
+      `/healthz`; connections are owned by the server, closed after 5 s idle and
+      capped at 32. Tests: `AgentHostNameTests`, `SampleCacheTests`,
+      `repeatedSamplingStaysSaneAndDoesNotLeak` (malloc-growth check that fails
+      on the pre-fix reader), `servesRequestsAndReleasesEveryConnection`,
+      `idleConnectionIsClosedAtDeadline`.
 
 **Exit:** Mac target sampler tests green; IOReport/HID paths documented; no guessed metric.
 
@@ -362,3 +371,33 @@ Wi-Fi password, a production host, a fixed port, or a live GPU.
   build. Install once they are unlocked.
 - The live menu-bar drop-down has not been visually verified.
 - `telemetry-agent` was not touched.
+
+### 2026-12-17 — telemetry-agent leak and overhead fix (2L.5)
+
+- Diagnosis: the launchd agent on example-mac reached a ~76 GB footprint after
+  ~7 days with 75–87 threads at ~8.5% CPU.
+- Leaks fixed: `temperatureCelsius()` never released
+  `IOHIDEventSystemClientCopyServices`, `IOHIDServiceClientCopyProperty` (×~230
+  per read) or `IOHIDServiceClientCopyEvent` results (~1,500 blocks / ~89 KB per
+  sample); the IOReport subscription was never released; `gpuUtilization()`
+  leaked the next registry object when it returned early; `mach_host_self()`
+  added a port reference four times per sample; an idle client connection was
+  held forever. HID function pointers now return `Unmanaged` and every +1 result
+  is taken with `takeRetainedValue()`.
+- Overhead: `Host.current().name` (a blocking reverse lookup, 0.1–5 s) is
+  replaced by `<lowercased LocalHostName>.local`, byte-identical to before
+  (`example-mac.local`). `gethostname()` is not used directly because Tailscale
+  sets it to the MagicDNS name (`example-mac.<tailnet>.ts.net`). HID reads use a short-lived client with
+  AppleVendor temperature matching (70 services instead of 232); the ~66
+  per-sensor `CopyEvent` calls (~0.1 s) remain the floor. IOReport is created
+  only if SMC fails; SMC key info is cached. Connections run on one serial
+  queue instead of the global queue.
+- Spare-port soak (release builds, port 5298 old vs 5299 new, 300 polls 0.8 s
+  apart, then 300 requests from 4 parallel clients): old reached 924k malloc
+  nodes / 66 MB footprint / 85 threads, burst latency 665 ms; new stayed at
+  1.2–1.7k nodes / 5 threads during spaced polls, burst latency 3.5 ms, and
+  returned to 1,151 nodes and 2 threads 45 s after the burst (Network.framework
+  holds closed-connection path objects for ~40 s). CPU time over the spaced
+  phase: 15.2 s old vs 1.8 s new.
+- Not deployed: `~/bin/telemetry-agent` and the launchd services on both Macs
+  were not touched.

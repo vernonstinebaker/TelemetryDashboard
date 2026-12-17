@@ -4,24 +4,34 @@ import IOKit
 /// Reads the sensors macOS exposes without a privileged helper:
 /// - GPU utilisation from the IOAccelerator performance statistics
 /// - SoC/PMU temperature from the AppleVendor HID temperature sensors
-/// - GPU/package power from IOReport's Energy Model where available
+/// - total system power from AppleSMC, with IOReport's Energy Model as fallback
 ///
-/// Package-wide system power still needs a privileged SMC helper, so the UI
-/// labels the local value as GPU power rather than inventing a total.
+/// Not thread-safe: `MacSystemSampler` serialises every call under its lock.
 final class MacSensorReader: @unchecked Sendable {
-    private typealias CreateFn = @convention(c) (CFAllocator?) -> OpaquePointer?
-    private typealias CopyServicesFn = @convention(c) (OpaquePointer?) -> CFArray?
-    private typealias CopyPropertyFn = @convention(c) (OpaquePointer?, CFString) -> CFTypeRef?
-    private typealias CopyEventFn = @convention(c) (OpaquePointer?, Int64, Int32, Int64) -> OpaquePointer?
-    private typealias GetFloatFn = @convention(c) (OpaquePointer?, Int32) -> Double
+    // Every Create/Copy function returns +1; take those results with
+    // `takeRetainedValue()` so ARC releases them on every path.
+    private typealias CreateFn = @convention(c) (CFAllocator?) -> Unmanaged<CFTypeRef>?
+    private typealias SetMatchingFn = @convention(c) (CFTypeRef, CFDictionary) -> Void
+    private typealias CopyServicesFn = @convention(c) (CFTypeRef) -> Unmanaged<CFArray>?
+    private typealias CopyPropertyFn = @convention(c) (CFTypeRef, CFString) -> Unmanaged<CFTypeRef>?
+    private typealias CopyEventFn = @convention(c) (CFTypeRef, Int64, Int32, Int64) -> Unmanaged<CFTypeRef>?
+    private typealias GetFloatFn = @convention(c) (CFTypeRef, Int32) -> Double
+
+    private static let temperatureEventType: Int64 = 15
 
     private let create: CreateFn?
+    private let setMatching: SetMatchingFn?
     private let copyServices: CopyServicesFn?
     private let copyProperty: CopyPropertyFn?
     private let copyEvent: CopyEventFn?
     private let getFloat: GetFloatFn?
-    private let powerReader = IOReportPowerReader()
+    /// AppleVendor page, temperature-sensor usage: ~70 services instead of ~230.
+    private let temperatureMatching = [
+        "PrimaryUsagePage": 0xFF00,
+        "PrimaryUsage": 5,
+    ] as CFDictionary
     private let smcPower = SMCPowerReader()
+    private lazy var powerReader = IOReportPowerReader()
 
     init() {
         let handle = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW)
@@ -30,6 +40,7 @@ final class MacSensorReader: @unchecked Sendable {
             return unsafeBitCast(pointer, to: T.self)
         }
         create = symbol("IOHIDEventSystemClientCreate", CreateFn.self)
+        setMatching = symbol("IOHIDEventSystemClientSetMatching", SetMatchingFn.self)
         copyServices = symbol("IOHIDEventSystemClientCopyServices", CopyServicesFn.self)
         copyProperty = symbol("IOHIDServiceClientCopyProperty", CopyPropertyFn.self)
         copyEvent = symbol("IOHIDServiceClientCopyEvent", CopyEventFn.self)
@@ -38,7 +49,8 @@ final class MacSensorReader: @unchecked Sendable {
 
     func packagePowerWatts() -> Double? {
         // PSTR/PDTR are true system/DC-in power and work unprivileged for this
-        // unsandboxed agent. IOReport is only a component-energy fallback.
+        // unsandboxed agent. IOReport is only a component-energy fallback and is
+        // not subscribed unless SMC fails.
         smcPower?.watts() ?? powerReader?.watts()
     }
 
@@ -51,12 +63,10 @@ final class MacSensorReader: @unchecked Sendable {
         ) == KERN_SUCCESS else { return nil }
         defer { IOObjectRelease(iterator) }
 
-        var service = IOIteratorNext(iterator)
-        while service != 0 {
-            defer {
-                IOObjectRelease(service)
-                service = IOIteratorNext(iterator)
-            }
+        while true {
+            let service = IOIteratorNext(iterator)
+            guard service != 0 else { return nil }
+            defer { IOObjectRelease(service) }
             guard let property = IORegistryEntryCreateCFProperty(
                 service,
                 "PerformanceStatistics" as CFString,
@@ -67,7 +77,6 @@ final class MacSensorReader: @unchecked Sendable {
             else { continue }
             return UInt8(clamping: utilization)
         }
-        return nil
     }
 
     /// Hottest PMU die sensor (`tdev*`/`tdie*`). Returns Celsius. The client is
@@ -75,22 +84,27 @@ final class MacSensorReader: @unchecked Sendable {
     /// returning services after the HID event system refreshes.
     func temperatureCelsius() -> Int16? {
         guard let create, let copyServices, let copyProperty, let copyEvent, let getFloat,
-              let client = create(kCFAllocatorDefault)
+              let client = create(kCFAllocatorDefault)?.takeRetainedValue()
         else { return nil }
-        defer { Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(client)).release() }
 
-        guard let array = copyServices(client) else { return nil }
-        let count = CFArrayGetCount(array)
-        var hottest: Double?
-        for index in 0..<count {
-            let service = unsafeBitCast(CFArrayGetValueAtIndex(array, index), to: OpaquePointer.self)
-            guard let product = copyProperty(service, "Product" as CFString) as? String,
-                  product.hasPrefix("PMU tdie") || product.hasPrefix("PMU tdev")
-            else { continue }
-            guard let event = copyEvent(service, 15, 0, 0) else { continue }
-            let value = getFloat(event, Int32(15 << 16))
-            guard value.isFinite, value > 0, value < 150 else { continue }
-            hottest = max(hottest ?? value, value)
+        let hottest: Double? = withExtendedLifetime(client) {
+            setMatching?(client, temperatureMatching)
+            guard let services = copyServices(client)?.takeRetainedValue() else { return nil }
+            var hottest: Double?
+            for index in 0..<CFArrayGetCount(services) {
+                // Array elements are borrowed (+0), never released here.
+                guard let element = CFArrayGetValueAtIndex(services, index) else { continue }
+                let service = Unmanaged<CFTypeRef>.fromOpaque(element).takeUnretainedValue()
+                guard let product = copyProperty(service, "Product" as CFString)?
+                    .takeRetainedValue() as? String,
+                    product.hasPrefix("PMU tdie") || product.hasPrefix("PMU tdev"),
+                    let event = copyEvent(service, Self.temperatureEventType, 0, 0)?.takeRetainedValue()
+                else { continue }
+                let value = getFloat(event, Int32(Self.temperatureEventType << 16))
+                guard value.isFinite, value > 0, value < 150 else { continue }
+                hottest = max(hottest ?? value, value)
+            }
+            return hottest
         }
         guard let hottest else { return nil }
         return Int16(hottest.rounded())

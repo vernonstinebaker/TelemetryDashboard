@@ -21,12 +21,12 @@ struct TelemetryAgent {
             throw AgentConfiguration.ParseError.invalidName
         }
 
-        let sampler = MacSystemSampler()
+        let cache = SampleCache(sampler: MacSystemSampler())
         let server = try AgentServer(
             port: config.port,
             bindAddress: config.bindAddress,
             instanceID: instanceID,
-            provider: { sampler.sample(now: Date()) }
+            provider: { cache.current() }
         )
         server.start()
 
